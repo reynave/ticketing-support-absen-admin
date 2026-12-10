@@ -1,0 +1,157 @@
+<div class="container-fluid">
+  <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <div class="page-title">Attendance Period</div>
+      <div class="page-subtitle">Attendance cutoff period (from the 25th to the 24th) and payroll period lock.</div>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-light border" (click)="back()">Back</button>
+      <button type="button" class="btn btn-sm btn-light border" (click)="load()">Refresh</button>
+      <button type="button" class="btn btn-primary-sm" (click)="openCreate()">Add Period</button>
+    </div>
+  </div>
+
+  @if (errorMessage) {
+    <div class="alert alert-danger py-2">{{ errorMessage }}</div>
+  }
+
+  @if (formOpen) {
+    <div class="card shadow-sm mb-4">
+      <div class="card-body">
+        <form #periodForm="ngForm" (ngSubmit)="save(periodForm)">
+          <div class="row g-3">
+            <div class="col-md-2">
+              <label class="form-label small mb-1">Period Code</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                name="periodCode"
+                placeholder="2026-12"
+                maxlength="7"
+                [(ngModel)]="formModel.periodCode"
+              />
+              <div class="small text-muted">Empty = generated from start date</div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Start Date <span class="text-danger">*</span></label>
+              <input
+                type="date"
+                class="form-control form-control-sm"
+                name="startDate"
+                required
+                [(ngModel)]="formModel.startDate"
+              />
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1">End Date <span class="text-danger">*</span></label>
+              <input
+                type="date"
+                class="form-control form-control-sm"
+                name="endDate"
+                required
+                [(ngModel)]="formModel.endDate"
+              />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small mb-1">Status</label>
+              <select class="form-select form-select-sm" name="isClosed" [(ngModel)]="formModel.isClosed">
+                <option [ngValue]="0">Open</option>
+                <option [ngValue]="1">Closed (locked)</option>
+              </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+              <div class="d-flex gap-2 w-100">
+                <button type="submit" class="btn btn-primary-sm flex-fill" [disabled]="saving">
+                  {{ saving ? 'Saving...' : 'Save' }}
+                </button>
+                <button type="button" class="btn btn-sm btn-light border" (click)="cancelForm()">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Status</label>
+          <select class="form-select form-select-sm" [(ngModel)]="filter.isClosed" (ngModelChange)="load()">
+            <option value="">All</option>
+            <option value="0">Open</option>
+            <option value="1">Closed</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-5">
+          <label class="form-label small mb-1">Search</label>
+          <input
+            type="search"
+            class="form-control form-control-sm"
+            placeholder="Period code / closed by user"
+            [(ngModel)]="filter.keyword"
+            (ngModelChange)="load()"
+          />
+        </div>
+        <div class="col-auto">
+          <button type="button" class="btn btn-sm btn-light border" (click)="resetFilter()">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    @if (loading) {
+      <div class="text-muted">Loading attendance period...</div>
+    } @else if (!rows.length) {
+      <div class="text-muted">No attendance periods yet.</div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Period Code</th>
+              <th>Start Date</th>
+              <th>End Date</th>
+              <th class="text-center">Status</th>
+              <th>Closed By</th>
+              <th>Closed Date</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows; track trackById($index, row)) {
+              <tr>
+                <td class="fw-semibold">{{ row.periodCode }}</td>
+                <td class="small">{{ row.startDate }}</td>
+                <td class="small">{{ row.endDate }}</td>
+                <td class="text-center">
+                  <span class="badge" [ngClass]="isClosed(row) ? 'text-bg-danger' : 'text-bg-success'">
+                    {{ isClosed(row) ? 'Closed' : 'Open' }}
+                  </span>
+                </td>
+                <td class="small">{{ row.closedBy || '-' }}</td>
+                <td class="small">{{ row.closedDate || '-' }}</td>
+                <td class="text-end">
+                  <div class="d-inline-flex gap-1">
+                    <button type="button" class="btn btn-sm btn-light border" (click)="openEdit(row)">Edit</button>
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      [ngClass]="isClosed(row) ? 'btn-outline-success' : 'btn-outline-warning'"
+                      (click)="toggleClosed(row)"
+                    >
+                      {{ isClosed(row) ? 'Reopen' : 'Close' }}
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" (click)="remove(row)">Delete</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>

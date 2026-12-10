@@ -1,0 +1,198 @@
+<div class="container-fluid">
+  <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <div class="page-title">Leave Request Detail</div>
+      <div class="page-subtitle">
+        @if (request) {
+          #{{ request.id }} &middot; {{ displayName(request) }} &middot;
+          {{ formatDate(request.dateFrom) }} &rarr; {{ formatDate(request.dateTo) }}
+        } @else {
+          Leave request #{{ requestId ?? '-' }}.
+        }
+      </div>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-light border" (click)="back()">Back to Leave Request</button>
+      <button type="button" class="btn btn-sm btn-light border" (click)="refresh()">Refresh</button>
+    </div>
+  </div>
+
+  @if (errorMessage) {
+    <div class="alert alert-danger py-2">{{ errorMessage }}</div>
+  }
+
+  @if (successMessage) {
+    <div class="alert alert-success py-2">{{ successMessage }}</div>
+  }
+
+  @if (loading) {
+    <div class="stat-card text-muted">Loading leave request...</div>
+  } @else if (!request) {
+    <div class="stat-card text-muted">Leave request is not available.</div>
+  } @else {
+    <div class="row g-3">
+      <div class="col-lg-7">
+        <div class="card shadow-sm h-100">
+          <div class="card-body">
+            <div class="fw-semibold mb-3">Request Information</div>
+            <dl class="row small mb-0">
+              <dt class="col-sm-4 text-muted">Employee</dt>
+              <dd class="col-sm-8">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="avatar">{{ initials(request) }}</span>
+                  <div>
+                    <div class="fw-semibold employee-name">{{ displayName(request) }}</div>
+                    <div class="small text-muted">{{ request.userId }}</div>
+                  </div>
+                </div>
+              </dd>
+
+              <dt class="col-sm-4 text-muted">Division / Position</dt>
+              <dd class="col-sm-8">
+                {{ request.userDivision || '-' }} &middot; {{ request.userPosition || '-' }}
+              </dd>
+
+              <dt class="col-sm-4 text-muted">Leave Type</dt>
+              <dd class="col-sm-8">
+                {{ request.leaveTypeName || '-' }} ({{ request.leaveTypeCode || '-' }})
+              </dd>
+
+              <dt class="col-sm-4 text-muted">Period</dt>
+              <dd class="col-sm-8">
+                {{ formatDate(request.dateFrom) }} &rarr; {{ formatDate(request.dateTo) }}
+                <span class="text-muted">({{ formatDays(request.totalDays) }} day(s))</span>
+              </dd>
+
+              <dt class="col-sm-4 text-muted">Reason</dt>
+              <dd class="col-sm-8">{{ request.reason || '-' }}</dd>
+
+              <dt class="col-sm-4 text-muted">Attachment</dt>
+              <dd class="col-sm-8 attachment-cell">
+                @if (request.attachment && attachmentUrl(request.attachment)) {
+                  <a [href]="attachmentUrl(request.attachment)" target="_blank" rel="noopener">
+                    {{ request.attachment }}
+                  </a>
+                } @else if (request.attachment) {
+                  {{ request.attachment }}
+                } @else {
+                  <span class="text-muted">-</span>
+                }
+              </dd>
+
+              <dt class="col-sm-4 text-muted">Requested At</dt>
+              <dd class="col-sm-8">{{ formatDateTime(request.requestDate) }}</dd>
+
+              <dt class="col-sm-4 text-muted">Status</dt>
+              <dd class="col-sm-8">
+                <span class="badge" [ngClass]="statusBadgeClass(request.status)">{{ statusLabel(request.status) }}</span>
+              </dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="card shadow-sm h-100">
+          <div class="card-body">
+            <div class="fw-semibold mb-3">Approval</div>
+            <dl class="row small mb-0">
+              <dt class="col-5 text-muted">Approved By</dt>
+              <dd class="col-7">{{ request.approverName || request.approvedBy || '-' }}</dd>
+
+              <dt class="col-5 text-muted">Decision Date</dt>
+              <dd class="col-7">{{ formatDateTime(request.approvedDate) }}</dd>
+
+              <dt class="col-5 text-muted">Approval Note</dt>
+              <dd class="col-7">{{ request.approvalNote || '-' }}</dd>
+
+              <dt class="col-5 text-muted">Last Update</dt>
+              <dd class="col-7">
+                {{ formatDateTime(request.updateDate) }} &middot; {{ request.updateBy || '-' }}
+              </dd>
+            </dl>
+
+            @if (isPending()) {
+              <div class="decision-box mt-3">
+                <div class="fw-semibold small mb-2">Decision</div>
+                <label class="form-label small mb-1" for="approvalNote">Approval note (optional)</label>
+                <textarea
+                  id="approvalNote"
+                  class="form-control form-control-sm"
+                  rows="2"
+                  maxlength="500"
+                  placeholder="Note for the employee (max 500 characters)"
+                  [(ngModel)]="note"
+                ></textarea>
+                <div class="small text-muted mt-1 mb-2">{{ note.length }}/500</div>
+                <div class="d-flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-success flex-fill"
+                    [disabled]="actionLoading !== ''"
+                    (click)="approve()"
+                  >
+                    {{ actionLoading === 'approve' ? 'Approving...' : 'APPROVE' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-danger flex-fill"
+                    [disabled]="actionLoading !== ''"
+                    (click)="reject()"
+                  >
+                    {{ actionLoading === 'reject' ? 'Rejecting...' : 'REJECT' }}
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <div class="alert alert-light border small mt-3 mb-0">
+                Only pending requests can be approved or rejected.
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm my-4">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+          <div class="fw-semibold">Leave Days</div>
+          <span class="badge text-bg-light border">
+            {{ request.days?.length || 0 }} row(s) &middot; {{ formatDays(request.totalDays) }} day(s) total
+          </span>
+        </div>
+
+        @if (request.days?.length) {
+          <div class="table-responsive">
+            <table class="table table-sm table-borderless detail-table mb-0">
+              <thead>
+                <tr>
+                  <th class="small text-muted">#</th>
+                  <th class="small text-muted">Date</th>
+                  <th class="small text-muted text-center">Day Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (day of request.days; track day.id) {
+                  <tr>
+                    <td class="small text-muted">{{ $index + 1 }}</td>
+                    <td class="small">{{ formatDate(day.leaveDate) }}</td>
+                    <td class="small text-center">{{ formatDays(day.dayValue) }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th colspan="2" class="small text-end">Total</th>
+                  <th class="small text-center">{{ formatDays(request.totalDays) }}</th>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        } @else {
+          <div class="text-muted small">No day breakdown recorded for this request.</div>
+        }
+      </div>
+    </div>
+  }
+</div>

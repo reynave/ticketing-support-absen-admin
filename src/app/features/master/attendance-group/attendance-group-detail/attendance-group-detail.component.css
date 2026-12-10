@@ -1,0 +1,17 @@
+/* Detail attendance group: info group + daftar user + panel "Add User". */
+.candidate-list {
+  max-height: 20rem;
+  overflow-y: auto;
+}
+
+.candidate-row {
+  cursor: pointer;
+}
+
+.candidate-row:hover {
+  background-color: #f8f9fa;
+}
+
+.candidate-row:last-child {
+  border-bottom: 0 !important;
+}

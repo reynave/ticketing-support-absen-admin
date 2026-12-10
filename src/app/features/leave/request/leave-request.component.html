@@ -1,0 +1,126 @@
+<div class="container-fluid">
+  <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <div class="page-title">Leave Request</div>
+      <div class="page-subtitle">Leave requests submitted by internal users (table leave_request).</div>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-light border" (click)="back()">Back</button>
+      <button type="button" class="btn btn-sm btn-light border" (click)="load()">Refresh</button>
+    </div>
+  </div>
+
+  @if (errorMessage) {
+    <div class="alert alert-danger py-2">{{ errorMessage }}</div>
+  }
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Status</label>
+          <select class="form-select form-select-sm" [(ngModel)]="filter.status" (ngModelChange)="load()">
+            <option value="">All</option>
+            <option value="1">Pending</option>
+            <option value="2">Approved</option>
+            <option value="3">Rejected</option>
+            <option value="4">Cancelled</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Leave Type</label>
+          <select class="form-select form-select-sm" [(ngModel)]="filter.leaveTypeId" (ngModelChange)="load()">
+            <option value="">All leave types</option>
+            @for (type of leaveTypes; track type.id) {
+              <option [value]="type.id">{{ type.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">From date</label>
+          <input type="date" class="form-control form-control-sm" [(ngModel)]="filter.dateFrom" (ngModelChange)="load()" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">To date</label>
+          <input type="date" class="form-control form-control-sm" [(ngModel)]="filter.dateTo" (ngModelChange)="load()" />
+        </div>
+        <div class="col-12 col-md-3">
+          <label class="form-label small mb-1">Search</label>
+          <input
+            type="search"
+            class="form-control form-control-sm"
+            placeholder="Employee / leave type / reason"
+            [(ngModel)]="filter.keyword"
+            (ngModelChange)="load()"
+          />
+        </div>
+        <div class="col-12 d-flex align-items-center justify-content-between">
+          <span class="badge text-bg-light border">{{ rows.length }} requests</span>
+          <button type="button" class="btn btn-sm btn-light border" (click)="resetFilter()">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    @if (loading) {
+      <div class="text-muted">Loading leave requests...</div>
+    } @else if (!rows.length) {
+      <div class="text-muted">No leave requests match the filter.</div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Request</th>
+              <th>Employee</th>
+              <th>Leave Type</th>
+              <th>Period</th>
+              <th>Reason</th>
+              <th class="text-center">Status</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows; track trackById($index, row)) {
+              <tr>
+                <td>
+                  <div class="fw-semibold">#{{ row.id }}</div>
+                  <div class="small text-muted">{{ formatDateTime(row.requestDate) }}</div>
+                </td>
+                <td>
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="avatar">{{ initials(row) }}</span>
+                    <div>
+                      <div class="fw-semibold">{{ displayName(row) }}</div>
+                      <div class="small text-muted">{{ row.userId }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="small">
+                  <div class="fw-semibold">{{ row.leaveTypeName || '-' }}</div>
+                  <div class="text-muted">{{ row.leaveTypeCode || '-' }}</div>
+                </td>
+                <td class="small">
+                  <div>{{ formatDate(row.dateFrom) }} &rarr; {{ formatDate(row.dateTo) }}</div>
+                  <div class="text-muted">{{ formatDays(row.totalDays) }} day(s)</div>
+                </td>
+                <td class="small">
+                  <div class="reason-cell" [title]="row.reason || ''">{{ row.reason || '-' }}</div>
+                </td>
+                <td class="text-center">
+                  <span class="badge" [ngClass]="statusBadgeClass(row.status)">{{ statusLabel(row.status) }}</span>
+                </td>
+                <td class="text-end">
+                  <button type="button" class="btn btn-sm btn-outline-primary" (click)="openDetail(row)">
+                    Detail
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>

@@ -1,0 +1,231 @@
+<div class="container-fluid">
+  <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <div class="page-title">Group Schedule</div>
+      <div class="page-subtitle">Work schedule (start/end time) per attendance group.</div>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-light border" (click)="back()">Back</button>
+      <button type="button" class="btn btn-sm btn-light border" (click)="load()">Refresh</button>
+      <button type="button" class="btn btn-primary-sm" (click)="openCreate()">Add Schedule</button>
+    </div>
+  </div>
+
+  @if (errorMessage) {
+    <div class="alert alert-danger py-2">{{ errorMessage }}</div>
+  }
+
+  @if (formOpen) {
+    <div class="card shadow-sm mb-4">
+      <div class="card-body">
+        <form #scheduleForm="ngForm" (ngSubmit)="save(scheduleForm)">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label small mb-1">Group <span class="text-danger">*</span></label>
+              <select class="form-select form-select-sm" name="groupId" required [(ngModel)]="formModel.groupId">
+                <option [ngValue]="null">— Select group —</option>
+                @for (group of groups; track group.id) {
+                  <option [ngValue]="group.id">{{ group.code }} — {{ group.name }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small mb-1">Schedule Name</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                name="name"
+                placeholder="e.g. Normal"
+                maxlength="100"
+                [(ngModel)]="formModel.name"
+              />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small mb-1">Status</label>
+              <select class="form-select form-select-sm" name="status" [(ngModel)]="formModel.status">
+                <option [ngValue]="1">Active</option>
+                <option [ngValue]="0">Inactive</option>
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small mb-1">Valid From</label>
+              <input type="date" class="form-control form-control-sm" name="validFrom" [(ngModel)]="formModel.validFrom" />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small mb-1">Valid To</label>
+              <input type="date" class="form-control form-control-sm" name="validTo" [(ngModel)]="formModel.validTo" />
+            </div>
+
+            <div class="col-12">
+              <label class="form-label small mb-1">Work Days (ISO weekday)</label>
+              <div class="d-flex flex-wrap gap-3">
+                @for (day of weekDays; track day.value) {
+                  <div class="form-check">
+                    <input
+                      type="checkbox"
+                      class="form-check-input"
+                      [id]="'workDay' + day.value"
+                      [checked]="isWorkDaySelected(day.value)"
+                      (change)="toggleWorkDay(day.value)"
+                    />
+                    <label class="form-check-label small" [for]="'workDay' + day.value">{{ day.label }}</label>
+                  </div>
+                }
+              </div>
+            </div>
+
+            <div class="col-6 col-md-2">
+              <label class="form-label small mb-1">Start Time</label>
+              <input type="time" class="form-control form-control-sm" name="startTime" [(ngModel)]="formModel.startTime" />
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small mb-1">End Time</label>
+              <input type="time" class="form-control form-control-sm" name="endTime" [(ngModel)]="formModel.endTime" />
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small mb-1">Grace Until</label>
+              <input
+                type="time"
+                class="form-control form-control-sm"
+                name="graceUntilTime"
+                [(ngModel)]="formModel.graceUntilTime"
+              />
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small mb-1">Latest End</label>
+              <input
+                type="time"
+                class="form-control form-control-sm"
+                name="latestEndTime"
+                [(ngModel)]="formModel.latestEndTime"
+              />
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small mb-1">Required (minutes)</label>
+              <input
+                type="number"
+                class="form-control form-control-sm"
+                name="requiredMinutes"
+                min="0"
+                [(ngModel)]="formModel.requiredMinutes"
+              />
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small mb-1">Break (minutes)</label>
+              <input
+                type="number"
+                class="form-control form-control-sm"
+                name="breakMinutes"
+                min="0"
+                [(ngModel)]="formModel.breakMinutes"
+              />
+            </div>
+
+            <div class="col-12 d-flex gap-2">
+              <button type="submit" class="btn btn-primary-sm" [disabled]="saving">
+                {{ saving ? 'Saving...' : 'Save' }}
+              </button>
+              <button type="button" class="btn btn-sm btn-light border" (click)="cancelForm()">Cancel</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Group</label>
+          <select class="form-select form-select-sm" [(ngModel)]="filter.groupId" (ngModelChange)="load()">
+            <option value="">All</option>
+            @for (group of groups; track group.id) {
+              <option [ngValue]="group.id">{{ group.code }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Status</label>
+          <select class="form-select form-select-sm" [(ngModel)]="filter.status" (ngModelChange)="load()">
+            <option value="">All</option>
+            <option value="1">Active</option>
+            <option value="0">Inactive</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-4">
+          <label class="form-label small mb-1">Search</label>
+          <input
+            type="search"
+            class="form-control form-control-sm"
+            placeholder="Schedule name / group"
+            [(ngModel)]="filter.keyword"
+            (ngModelChange)="load()"
+          />
+        </div>
+        <div class="col-auto">
+          <button type="button" class="btn btn-sm btn-light border" (click)="resetFilter()">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    @if (loading) {
+      <div class="text-muted">Loading group schedules...</div>
+    } @else if (!rows.length) {
+      <div class="text-muted">No group schedules yet.</div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Group</th>
+              <th>Name</th>
+              <th>Work Days</th>
+              <th>Work Hours</th>
+              <th class="text-center">Grace / Latest</th>
+              <th class="text-center">Minutes</th>
+              <th>Valid</th>
+              <th class="text-center">Status</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows; track trackById($index, row)) {
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ row.groupCode || '-' }}</div>
+                  <div class="small text-muted">{{ row.groupName || '' }}</div>
+                </td>
+                <td>{{ row.name || '-' }}</td>
+                <td class="small">{{ workDaysLabel(row.workDays) }}</td>
+                <td class="small">{{ timeLabel(row.startTime) }} - {{ timeLabel(row.endTime) }}</td>
+                <td class="text-center small">
+                  {{ timeLabel(row.graceUntilTime) }} / {{ timeLabel(row.latestEndTime) }}
+                </td>
+                <td class="text-center small">
+                  {{ row.requiredMinutes ?? 0 }} / {{ row.breakMinutes ?? 0 }}
+                </td>
+                <td class="small">
+                  {{ row.validFrom || '-' }} to {{ row.validTo || 'onwards' }}
+                </td>
+                <td class="text-center">
+                  <span class="badge" [ngClass]="isActive(row.status) ? 'text-bg-success' : 'text-bg-secondary'">
+                    {{ isActive(row.status) ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <div class="d-inline-flex gap-1">
+                    <button type="button" class="btn btn-sm btn-light border" (click)="openEdit(row)">Edit</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" (click)="remove(row)">Delete</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>

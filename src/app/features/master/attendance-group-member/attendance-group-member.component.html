@@ -1,0 +1,178 @@
+<div class="container-fluid">
+  <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <div class="page-title">Group Member</div>
+      <div class="page-subtitle">Attendance group members and the approver (supervisor) for leave/correction requests.</div>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-light border" (click)="back()">Back</button>
+      <button type="button" class="btn btn-sm btn-light border" (click)="load()">Refresh</button>
+      <button type="button" class="btn btn-primary-sm" (click)="openCreate()">Add Member</button>
+    </div>
+  </div>
+
+  @if (errorMessage) {
+    <div class="alert alert-danger py-2">{{ errorMessage }}</div>
+  }
+
+  @if (formOpen) {
+    <div class="card shadow-sm mb-4">
+      <div class="card-body">
+        <form #memberForm="ngForm" (ngSubmit)="save(memberForm)">
+          <div class="row g-3">
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Group <span class="text-danger">*</span></label>
+              <select class="form-select form-select-sm" name="groupId" required [(ngModel)]="formModel.groupId">
+                <option [ngValue]="null">— Select group —</option>
+                @for (group of groups; track group.id) {
+                  <option [ngValue]="group.id">{{ group.code }} — {{ group.name }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1">User <span class="text-danger">*</span></label>
+              <select class="form-select form-select-sm" name="userId" required [(ngModel)]="formModel.userId">
+                <option value="">— Select user —</option>
+                @for (user of users; track user.id) {
+                  <option [ngValue]="user.id">{{ userLabel(user) }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Approver</label>
+              <select class="form-select form-select-sm" name="approverUserId" [(ngModel)]="formModel.approverUserId">
+                <option value="">— No approver —</option>
+                @for (user of users; track user.id) {
+                  <option [ngValue]="user.id">{{ userLabel(user) }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Status</label>
+              <select class="form-select form-select-sm" name="status" [(ngModel)]="formModel.status">
+                <option [ngValue]="1">Active</option>
+                <option [ngValue]="0">Inactive</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Valid From</label>
+              <input type="date" class="form-control form-control-sm" name="validFrom" [(ngModel)]="formModel.validFrom" />
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Valid To (empty = still active)</label>
+              <input type="date" class="form-control form-control-sm" name="validTo" [(ngModel)]="formModel.validTo" />
+            </div>
+            <div class="col-12 d-flex gap-2">
+              <button type="submit" class="btn btn-primary-sm" [disabled]="saving">
+                {{ saving ? 'Saving...' : 'Save' }}
+              </button>
+              <button type="button" class="btn btn-sm btn-light border" (click)="cancelForm()">Cancel</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Group</label>
+          <select class="form-select form-select-sm" [(ngModel)]="filter.groupId" (ngModelChange)="load()">
+            <option value="">All</option>
+            @for (group of groups; track group.id) {
+              <option [ngValue]="group.id">{{ group.code }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">User</label>
+          <select class="form-select form-select-sm" [(ngModel)]="filter.userId" (ngModelChange)="load()">
+            <option value="">All</option>
+            @for (user of users; track user.id) {
+              <option [ngValue]="user.id">{{ userLabel(user) }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Search</label>
+          <input
+            type="search"
+            class="form-control form-control-sm"
+            placeholder="Name / email / group"
+            [(ngModel)]="filter.keyword"
+            (ngModelChange)="load()"
+          />
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="form-check mt-3">
+            <input
+              type="checkbox"
+              class="form-check-input"
+              id="activeOnly"
+              [(ngModel)]="filter.activeOnly"
+              (ngModelChange)="load()"
+            />
+            <label class="form-check-label small" for="activeOnly">Active only</label>
+          </div>
+        </div>
+        <div class="col-auto">
+          <button type="button" class="btn btn-sm btn-light border" (click)="resetFilter()">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    @if (loading) {
+      <div class="text-muted">Loading group members...</div>
+    } @else if (!rows.length) {
+      <div class="text-muted">No group members yet.</div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Group</th>
+              <th>Approver</th>
+              <th>Valid From</th>
+              <th>Valid To</th>
+              <th class="text-center">Status</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows; track trackById($index, row)) {
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ row.userName || '-' }}</div>
+                  <div class="small text-muted">{{ row.userId }}</div>
+                </td>
+                <td>
+                  <div class="fw-semibold">{{ row.groupCode || '-' }}</div>
+                  <div class="small text-muted">{{ row.groupName || '' }}</div>
+                </td>
+                <td class="small">{{ row.approverUserName || row.approverUserId || '-' }}</td>
+                <td class="small">{{ row.validFrom || '-' }}</td>
+                <td class="small">{{ row.validTo || 'Active' }}</td>
+                <td class="text-center">
+                  <span class="badge" [ngClass]="isActive(row.status) ? 'text-bg-success' : 'text-bg-secondary'">
+                    {{ isActive(row.status) ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <div class="d-inline-flex gap-1">
+                    <button type="button" class="btn btn-sm btn-light border" (click)="openEdit(row)">Edit</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" (click)="remove(row)">Delete</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>

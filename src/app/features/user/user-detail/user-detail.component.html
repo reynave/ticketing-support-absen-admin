@@ -1,0 +1,240 @@
+<div class="container-fluid">
+  <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <div class="page-title">User Detail</div>
+      <div class="page-subtitle">{{ userId || '-' }}</div>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-light border" (click)="back()">Back</button>
+      <button type="button" class="btn btn-sm btn-light border" (click)="load()">Refresh</button>
+      <a class="btn btn-primary-sm" routerLink="/master/user">User List</a>
+    </div>
+  </div>
+
+  @if (errorMessage) {
+    <div class="alert alert-danger py-2">{{ errorMessage }}</div>
+  }
+
+  @if (loading) {
+    <div class="stat-card mb-4"><span class="text-muted">Loading user detail...</span></div>
+  } @else if (user) {
+    <div class="stat-card mb-4">
+      <div class="d-flex align-items-center gap-3 flex-wrap">
+        <span class="avatar avatar-lg">{{ initials() }}</span>
+        <div class="flex-grow-1">
+          <div class="h5 mb-1">{{ fullName() }}</div>
+          <div class="small text-muted">{{ user.email || '-' }}</div>
+          <div class="d-flex gap-2 mt-2 flex-wrap">
+            <span class="badge text-bg-light border">{{ user.id }}</span>
+            <span class="badge text-bg-info">{{ userTypeLabel(user.userTypeId) }}</span>
+            <span class="badge" [ngClass]="isActive(user.status) ? 'text-bg-success' : 'text-bg-secondary'">
+              {{ isActive(user.status) ? 'Active' : 'Inactive' }}
+            </span>
+            <span class="badge text-bg-light border">{{ authLevelName() }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-12 col-xl-6">
+        <div class="stat-card h-100">
+          <div class="detail-section-title">Personal Data</div>
+          <div class="detail-grid">
+            <div class="detail-item">
+              <span class="detail-label">User ID</span>
+              <span class="detail-value">{{ user.id || '-' }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Email</span>
+              <span class="detail-value">{{ user.email || '-' }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">First Name</span>
+              <span class="detail-value">{{ user.firstName || '-' }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Last Name</span>
+              <span class="detail-value">{{ user.lastName || '-' }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Birthday</span>
+              <span class="detail-value">{{ formatDate(user.birthday) }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Phone</span>
+              <span class="detail-value">{{ user.phone || '-' }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Mobile</span>
+              <span class="detail-value">{{ user.mobile || '-' }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-xl-6">
+        <div class="stat-card h-100">
+          <div class="detail-section-title">Employment Data</div>
+          <div class="detail-grid">
+            <div class="detail-item">
+              <span class="detail-label">Division</span>
+              <span class="detail-value">{{ user.division || '-' }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Position</span>
+              <span class="detail-value">{{ user.position || '-' }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Auth Level</span>
+              <span class="detail-value">{{ authLevelName() }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">User Type</span>
+              <span class="detail-value">{{ userTypeLabel(user.userTypeId) }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Client</span>
+              <span class="detail-value">{{ user.clientName || '-' }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Status</span>
+              <span class="detail-value">{{ isActive(user.status) ? 'Active' : 'Inactive' }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12">
+        <div class="stat-card">
+          <div class="detail-section-title">Audit Trail</div>
+          <div class="detail-grid">
+            <div class="detail-item">
+              <span class="detail-label">Input Date</span>
+              <span class="detail-value">{{ formatDateTime(user.inputDate) }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Input By</span>
+              <span class="detail-value">{{ user.inputBy ?? '-' }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Update Date</span>
+              <span class="detail-value">{{ formatDateTime(user.updateDate) }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Update By</span>
+              <span class="detail-value">{{ user.updateBy ?? '-' }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <div class="stat-card mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div class="detail-section-title mb-0">Attendance History (latest 60)</div>
+      <span class="badge text-bg-light border">{{ attendanceRows.length }} rows</span>
+    </div>
+
+    @if (errorAttendance) {
+      <div class="alert alert-danger py-2 mb-0">{{ errorAttendance }}</div>
+    } @else if (loadingAttendance) {
+      <div class="text-muted">Loading attendance history...</div>
+    } @else if (!attendanceRows.length) {
+      <div class="text-muted">No attendance records for this user.</div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Work Date</th>
+              <th>Check In</th>
+              <th>Check Out</th>
+              <th>Address (In / Out)</th>
+              <th class="text-center">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of attendanceRows; track trackById($index, row)) {
+              <tr>
+                <td>{{ formatDate(row.workDate) }}</td>
+                <td class="small">
+                  @if (row.checkIn) {
+                    <div class="fw-semibold">{{ formatDateTime(row.checkInDateTime) }}</div>
+                    <div class="text-muted">{{ row.checkInIp || '-' }}</div>
+                  } @else {
+                    <span class="text-muted">-</span>
+                  }
+                </td>
+                <td class="small">
+                  @if (row.checkOut) {
+                    <div class="fw-semibold">{{ formatDateTime(row.checkOutDateTime) }}</div>
+                    <div class="text-muted">{{ row.checkOutIp || '-' }}</div>
+                  } @else {
+                    <span class="text-muted">-</span>
+                  }
+                </td>
+                <td class="small">
+                  <div>{{ row.checkInAddress || '-' }}</div>
+                  <div class="text-muted">{{ row.checkOutAddress || '-' }}</div>
+                </td>
+                <td class="text-center">
+                  <span class="badge" [ngClass]="isActive(row.presence) ? 'text-bg-success' : 'text-bg-secondary'">
+                    {{ isActive(row.presence) ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+
+  <div class="stat-card">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div class="detail-section-title mb-0">Attendance Group</div>
+      <span class="badge text-bg-light border">{{ groupRows.length }} groups</span>
+    </div>
+
+    @if (errorGroups) {
+      <div class="alert alert-danger py-2 mb-0">{{ errorGroups }}</div>
+    } @else if (loadingGroups) {
+      <div class="text-muted">Loading attendance group...</div>
+    } @else if (!groupRows.length) {
+      <div class="text-muted">This user is not assigned to any attendance group.</div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Group</th>
+              <th>Approver</th>
+              <th>Valid From</th>
+              <th>Valid To</th>
+              <th class="text-center">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of groupRows; track trackById($index, row)) {
+              <tr>
+                <td class="fw-semibold">{{ row.groupCode || '-' }}</td>
+                <td>{{ row.groupName || '-' }}</td>
+                <td class="small">{{ row.approverUserName || '-' }}</td>
+                <td class="small">{{ formatDate(row.validFrom) }}</td>
+                <td class="small">{{ formatDate(row.validTo) }}</td>
+                <td class="text-center">
+                  <span class="badge" [ngClass]="isActive(row.status) ? 'text-bg-success' : 'text-bg-secondary'">
+                    {{ isActive(row.status) ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>

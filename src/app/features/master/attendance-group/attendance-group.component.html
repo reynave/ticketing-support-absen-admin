@@ -1,0 +1,157 @@
+<div class="container-fluid">
+  <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <div class="page-title">Attendance Group</div>
+      <div class="page-subtitle">
+        Attendance group master data (for example: OFFICE, SHIFT-1). Click <strong>Detail</strong> to edit a group and manage its users.
+      </div>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-light border" (click)="back()">Back</button>
+      <button type="button" class="btn btn-sm btn-light border" (click)="load()">Refresh</button>
+      <button type="button" class="btn btn-primary-sm" (click)="openCreate()">Add Group</button>
+    </div>
+  </div>
+
+  @if (errorMessage) {
+    <div class="alert alert-danger py-2">{{ errorMessage }}</div>
+  }
+
+  @if (formOpen) {
+    <div class="card shadow-sm mb-4">
+      <div class="card-body">
+        <form #groupForm="ngForm" (ngSubmit)="save(groupForm)">
+          <div class="row g-3">
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Code <span class="text-danger">*</span></label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                name="code"
+                placeholder="e.g. OFFICE"
+                maxlength="50"
+                required
+                [(ngModel)]="formModel.code"
+              />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small mb-1">Name <span class="text-danger">*</span></label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                name="name"
+                placeholder="e.g. Office Staff"
+                maxlength="250"
+                required
+                [(ngModel)]="formModel.name"
+              />
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Status</label>
+              <select class="form-select form-select-sm" name="status" [(ngModel)]="formModel.status">
+                <option [ngValue]="1">Active</option>
+                <option [ngValue]="0">Inactive</option>
+              </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+              <div class="d-flex gap-2 w-100">
+                <button type="submit" class="btn btn-primary-sm flex-fill" [disabled]="saving">
+                  {{ saving ? 'Saving...' : 'Save' }}
+                </button>
+                <button type="button" class="btn btn-sm btn-light border" (click)="cancelForm()">Cancel</button>
+              </div>
+            </div>
+            <div class="col-12">
+              <label class="form-label small mb-1">Note</label>
+              <textarea
+                class="form-control form-control-sm"
+                name="note"
+                rows="2"
+                maxlength="500"
+                [(ngModel)]="formModel.note"
+              ></textarea>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Status</label>
+          <select class="form-select form-select-sm" [(ngModel)]="filter.status" (ngModelChange)="load()">
+            <option value="">All</option>
+            <option value="1">Active</option>
+            <option value="0">Inactive</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-6">
+          <label class="form-label small mb-1">Search</label>
+          <input
+            type="search"
+            class="form-control form-control-sm"
+            placeholder="Code / name / note"
+            [(ngModel)]="filter.keyword"
+            (ngModelChange)="load()"
+          />
+        </div>
+        <div class="col-auto">
+          <button type="button" class="btn btn-sm btn-light border" (click)="resetFilter()">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    @if (loading) {
+      <div class="text-muted">Loading attendance group...</div>
+    } @else if (!rows.length) {
+      <div class="text-muted">No attendance group data yet.</div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Name</th>
+              <th>Note</th>
+              <th class="text-center">User</th>
+              <th class="text-center">Schedule</th>
+              <th class="text-center">Status</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows; track trackById($index, row)) {
+              <tr>
+                <td class="fw-semibold">{{ row.code }}</td>
+                <td>{{ row.name }}</td>
+                <td class="small text-muted">{{ row.note || '-' }}</td>
+                <td class="text-center" [title]="'Users with user.attendanceGroupId = ' + row.id">
+                  {{ row.userCount ?? 0 }}
+                </td>
+                <td class="text-center">{{ row.scheduleCount ?? 0 }}</td>
+                <td class="text-center">
+                  <span class="badge" [ngClass]="isActive(row.status) ? 'text-bg-success' : 'text-bg-secondary'">
+                    {{ isActive(row.status) ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <div class="d-inline-flex gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-primary" (click)="openDetail(row)">
+                      Detail
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" (click)="remove(row)">Delete</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>

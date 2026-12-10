@@ -1,0 +1,318 @@
+<div class="container-fluid">
+  <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <div class="page-title">Attendance Group Detail</div>
+      <div class="page-subtitle">
+        {{ group ? group.code + ' — ' + group.name : 'User membership of one attendance group.' }}
+      </div>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-light border" (click)="back()">Back to Group List</button>
+      <button type="button" class="btn btn-sm btn-light border" (click)="refresh()">Refresh</button>
+      <button type="button" class="btn btn-primary-sm" [disabled]="!group || loadingGroup" (click)="openEditForm()">
+        Edit
+      </button>
+    </div>
+  </div>
+
+  @if (errorMessage) {
+    <div class="alert alert-danger py-2">{{ errorMessage }}</div>
+  }
+
+  @if (successMessage) {
+    <div class="alert alert-success py-2">{{ successMessage }}</div>
+  }
+
+  @if (formOpen) {
+    <div class="card shadow-sm mb-4">
+      <div class="card-body">
+        <div class="fw-semibold mb-3">Edit Attendance Group</div>
+        <form #groupForm="ngForm" (ngSubmit)="saveGroup(groupForm)">
+          <div class="row g-3">
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Code <span class="text-danger">*</span></label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                name="code"
+                placeholder="e.g. OFFICE"
+                maxlength="50"
+                required
+                [(ngModel)]="formModel.code"
+              />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small mb-1">Name <span class="text-danger">*</span></label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                name="name"
+                placeholder="e.g. Office Staff"
+                maxlength="250"
+                required
+                [(ngModel)]="formModel.name"
+              />
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Status</label>
+              <select class="form-select form-select-sm" name="status" [(ngModel)]="formModel.status">
+                <option [ngValue]="1">Active</option>
+                <option [ngValue]="0">Inactive</option>
+              </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+              <div class="d-flex gap-2 w-100">
+                <button type="submit" class="btn btn-primary-sm flex-fill" [disabled]="savingGroup">
+                  {{ savingGroup ? 'Saving...' : 'Save' }}
+                </button>
+                <button type="button" class="btn btn-sm btn-light border" (click)="cancelEditForm()">Cancel</button>
+              </div>
+            </div>
+            <div class="col-12">
+              <label class="form-label small mb-1">Note</label>
+              <textarea
+                class="form-control form-control-sm"
+                name="note"
+                rows="2"
+                maxlength="500"
+                [(ngModel)]="formModel.note"
+              ></textarea>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  @if (loadingGroup && !group) {
+    <div class="text-muted mb-4">Loading attendance group...</div>
+  } @else if (group) {
+    <div class="card shadow-sm mb-4">
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-6 col-md-2">
+            <div class="text-muted small">Code</div>
+            <div class="fw-semibold">{{ group.code }}</div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="text-muted small">Name</div>
+            <div class="fw-semibold">{{ group.name }}</div>
+          </div>
+          <div class="col-6 col-md-2">
+            <div class="text-muted small">Status</div>
+            <span class="badge" [ngClass]="isActive(group.status) ? 'text-bg-success' : 'text-bg-secondary'">
+              {{ isActive(group.status) ? 'Active' : 'Inactive' }}
+            </span>
+          </div>
+          <div class="col-6 col-md-2">
+            <div class="text-muted small">User</div>
+            <div class="fw-semibold">{{ group.userCount ?? 0 }}</div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="text-muted small">Schedule</div>
+            <div class="fw-semibold">{{ group.scheduleCount ?? 0 }}</div>
+          </div>
+          @if (group.note) {
+            <div class="col-12">
+              <div class="text-muted small">Note</div>
+              <div class="small">{{ group.note }}</div>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="card shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div class="fw-semibold">User In This Group</div>
+            <span class="badge text-bg-light border">{{ members.length }} user(s)</span>
+          </div>
+
+          <input
+            type="search"
+            class="form-control form-control-sm mb-3"
+            placeholder="Search name / email / division"
+            [(ngModel)]="memberKeyword"
+            (ngModelChange)="loadMembers()"
+          />
+
+          @if (loadingMembers) {
+            <div class="text-muted small">Loading user...</div>
+          } @else if (!members.length) {
+            <div class="text-muted small">
+              No user in this group yet. Tick users on the <strong>Add User</strong> panel to add them.
+            </div>
+          } @else {
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div class="form-check m-0">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="selectAllMembers"
+                  [checked]="allVisibleMembersSelected"
+                  [disabled]="!members.length || removingMembers"
+                  (change)="selectAllMembers($any($event.target).checked)"
+                />
+                <label class="form-check-label small" for="selectAllMembers"> Select all shown </label>
+              </div>
+              <span class="badge text-bg-light border">{{ selectedMemberCount }} selected</span>
+            </div>
+
+            <div class="" style="max-height: 400px; overflow-y: auto; overflow-x: hidden">
+              <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="sticky-top">
+                  <tr>
+                    <th class="text-center" style="width: 2.5rem"></th>
+                    <th>User</th>
+                    <th>Division / Position</th>
+                    <th class="text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of members; track trackByUserId($index, row)) {
+                    <tr [class.table-active]="isMemberSelected(row.id)">
+                      <td class="text-center">
+                        <input
+                          class="form-check-input mt-0"
+                          type="checkbox"
+                          [checked]="isMemberSelected(row.id)"
+                          [disabled]="removingMembers"
+                          (change)="toggleMemberSelection(row.id, $any($event.target).checked)"
+                        />
+                      </td>
+                      <td>
+                        <div class="fw-semibold">{{ userLabel(row) }}</div>
+                        <div class="small text-muted">{{ row.email || row.id }}</div>
+                      </td>
+                      <td class="small">
+                        <div>{{ row.division || '-' }}</div>
+                        <div class="text-muted">{{ row.position || '' }}</div>
+                      </td>
+                      <td class="text-center">
+                        <span class="badge" [ngClass]="isActive(row.status) ? 'text-bg-success' : 'text-bg-secondary'">
+                          {{ isActive(row.status) ? 'Active' : 'Inactive' }}
+                        </span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <div class="d-flex gap-2 mt-3">
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-danger"
+                [disabled]="removingMembers || !selectedMemberCount"
+                (click)="removeSelectedMembers()"
+              >
+                {{ removingMembers ? 'Removing...' : (selectedMemberCount ? 'Remove Selected (' + selectedMemberCount + ')' : 'Remove Selected') }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-light border"
+                [disabled]="removingMembers || !selectedMemberCount"
+                (click)="clearMemberSelection()"
+              >
+                Clear
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card shadow-sm h-100">
+        <div class="card-body">
+          <div class="fw-semibold mb-1">Add User</div>
+          <div class="small text-muted mb-3">
+            Search an internal user, tick one or more, then click <strong>Add Selected</strong>.
+            A user belongs to one group only — adding a user who already has a group moves them here.
+          </div>
+
+          <input
+            type="search"
+            class="form-control form-control-sm mb-2"
+            placeholder="Search name / email / division"
+            [(ngModel)]="candidateKeyword"
+          />
+
+          @if (loadingCandidates) {
+            <div class="text-muted small">Loading available user...</div>
+          } @else if (!candidates.length) {
+            <div class="text-muted small">All internal users are already in this group.</div>
+          } @else {
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div class="form-check m-0">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="selectAllCandidates"
+                  [checked]="allVisibleSelected"
+                  [disabled]="!filteredCandidates.length"
+                  (change)="selectAllVisible($any($event.target).checked)"
+                />
+                <label class="form-check-label small" for="selectAllCandidates">
+                  Select all shown ({{ filteredCandidates.length }})
+                </label>
+              </div>
+              <span class="badge text-bg-light border">{{ selectedCount }} selected</span>
+            </div>
+
+            @if (!filteredCandidates.length) {
+              <div class="text-muted small">No user matches "{{ candidateKeyword }}".</div>
+            } @else {
+              <div class="candidate-list border rounded">
+                @for (user of filteredCandidates; track trackByUserId($index, user)) {
+                  <label class="candidate-row d-flex gap-2 align-items-start p-2 border-bottom m-0">
+                    <input
+                      class="form-check-input mt-1"
+                      type="checkbox"
+                      [checked]="isSelected(user.id)"
+                      (change)="toggleSelection(user.id, $any($event.target).checked)"
+                    />
+                    <span class="flex-grow-1">
+                      <span class="d-block small fw-semibold">{{ userLabel(user) }}</span>
+                      <span class="d-block small text-muted">{{ user.email || user.id }}</span>
+                      @if (user.currentGroupCode) {
+                        <span class="badge text-bg-warning mt-1">currently: {{ user.currentGroupCode }}</span>
+                      }
+                      @if (!isActive(user.status)) {
+                        <span class="badge text-bg-secondary mt-1">Inactive</span>
+                      }
+                    </span>
+                  </label>
+                }
+              </div>
+            }
+          }
+
+          <div class="d-flex gap-2 mt-3">
+            <button
+              type="button"
+              class="btn btn-primary-sm"
+              [disabled]="saving || !selectedCount"
+              (click)="addSelected()"
+            >
+              {{ saving ? 'Adding...' : (selectedCount ? 'Add Selected (' + selectedCount + ')' : 'Add Selected') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-light border"
+              [disabled]="saving || !selectedCount"
+              (click)="clearSelection()"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+

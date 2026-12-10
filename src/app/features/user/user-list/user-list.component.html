@@ -1,0 +1,111 @@
+<div class="container-fluid">
+  <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <div class="page-title">User Internal</div>
+      <div class="page-subtitle">Internal user list (userTypeId = 1) with employment data.</div>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-light border" (click)="back()">Back</button>
+      <button type="button" class="btn btn-sm btn-light border" (click)="load()">Refresh</button>
+    </div>
+  </div>
+
+  @if (errorMessage) {
+    <div class="alert alert-danger py-2">{{ errorMessage }}</div>
+  }
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Status</label>
+          <select class="form-select form-select-sm" [(ngModel)]="filter.status" (ngModelChange)="load()">
+            <option value="">All</option>
+            <option value="1">Active</option>
+            <option value="0">Inactive</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-6">
+          <label class="form-label small mb-1">Search</label>
+          <input
+            type="search"
+            class="form-control form-control-sm"
+            placeholder="ID / name / email / phone / mobile"
+            [(ngModel)]="filter.keyword"
+            (ngModelChange)="load()"
+          />
+        </div>
+        <div class="col-auto">
+          <button type="button" class="btn btn-sm btn-light border" (click)="resetFilter()">Reset</button>
+        </div>
+        <div class="col-auto ms-auto">
+          <span class="badge text-bg-light border">{{ rows.length }} users</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    @if (loading) {
+      <div class="text-muted">Loading user data...</div>
+    } @else if (!rows.length) {
+      <div class="text-muted">No internal users match the filter.</div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Email</th>
+              <th>Division / Position</th>
+              <th>Attendance Group</th>
+              <th>Phone / Mobile</th>
+              <th class="text-center">Status</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows; track trackById($index, row)) {
+              <tr>
+                <td>
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="avatar">{{ initials(row) }}</span>
+                    <div>
+                      <div class="fw-semibold">{{ fullName(row) }}</div>
+                      <div class="small text-muted">{{ row.id }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="small">{{ row.email || '-' }}</td>
+                <td class="small">
+                  <div>{{ row.division || '-' }}</div>
+                  <div class="text-muted">{{ row.position || '-' }}</div>
+                </td>
+                <td class="small">
+                  @if (row.attendanceGroupCode || row.attendanceGroupName) {
+                    <div>{{ row.attendanceGroupCode || '-' }}</div>
+                    <div class="text-muted">{{ row.attendanceGroupName || '-' }}</div>
+                  } @else {
+                    <span class="text-muted">-</span>
+                  }
+                </td>
+                <td class="small">
+                  <div>{{ row.phone || '-' }}</div>
+                  <div class="text-muted">{{ row.mobile || '-' }}</div>
+                </td>
+                <td class="text-center">
+                  <span class="badge" [ngClass]="isActive(row.status) ? 'text-bg-success' : 'text-bg-secondary'">
+                    {{ isActive(row.status) ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <a class="btn btn-sm btn-light border" [routerLink]="['/master/user', row.id]">View</a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>
