@@ -1,11 +1,15 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, TemplateRef, ViewChild, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
+import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { AttendanceMasterService } from '../../../core/services/attendance-master.service';
 
 /**
  * Master data `attendance_period` — periode absensi (cutoff) + lock payroll.
  * Close/reopen dilakukan lewat `PUT { isClosed }` (bukan endpoint khusus).
+ *
+ * Form create/edit memakai **modal ng-bootstrap** (`<ng-template #periodModal let-modal>` +
+ * `NgbModal.open`), bukan form inline di atas tabel.
  */
 @Component({
   selector: 'app-attendance-period',
@@ -15,15 +19,20 @@ import { AttendanceMasterService } from '../../../core/services/attendance-maste
   styleUrl: './attendance-period.component.css',
 })
 export class AttendancePeriodComponent implements OnInit {
+  @ViewChild('periodModal') periodModal!: TemplateRef<any>;
+
   private readonly masterService = inject(AttendanceMasterService);
+  private readonly modalService = inject(NgbModal);
 
   rows: any[] = [];
   loading = false;
   saving = false;
   errorMessage = '';
+  successMessage = '';
+  modalErrorMessage = '';
 
-  formOpen = false;
   editingId: number | null = null;
+  modalRef: NgbModalRef | null = null;
 
   filter = {
     isClosed: '',
@@ -66,8 +75,9 @@ export class AttendancePeriodComponent implements OnInit {
   openCreate(): void {
     this.editingId = null;
     this.formModel = this.emptyForm();
-    this.formOpen = true;
-    this.errorMessage = '';
+    this.modalErrorMessage = '';
+    this.successMessage = '';
+    this.openModal();
   }
 
   openEdit(row: any): void {
@@ -78,12 +88,29 @@ export class AttendancePeriodComponent implements OnInit {
       endDate: row.endDate ? String(row.endDate).slice(0, 10) : '',
       isClosed: this.isClosed(row) ? 1 : 0,
     };
-    this.formOpen = true;
-    this.errorMessage = '';
+    this.modalErrorMessage = '';
+    this.successMessage = '';
+    this.openModal();
   }
 
-  cancelForm(): void {
-    this.formOpen = false;
+  /** Buka modal form create/edit; `backdrop: 'static'` + `keyboard: false` agar tidak tertutup klik luar. */
+  private openModal(): void {
+    this.modalRef = this.modalService.open(this.periodModal, {
+      centered: true,
+      backdrop: 'static',
+      keyboard: false,
+      size: 'lg',
+    });
+
+    // `result` reject saat modal di-dismiss → tangani dua-duanya agar tidak jadi unhandled rejection.
+    this.modalRef.result.then(
+      () => this.resetModalState(),
+      () => this.resetModalState()
+    );
+  }
+
+  private resetModalState(): void {
+    this.modalRef = null;
     this.editingId = null;
     this.saving = false;
   }
@@ -94,8 +121,9 @@ export class AttendancePeriodComponent implements OnInit {
     }
 
     this.saving = true;
-    this.errorMessage = '';
+    this.modalErrorMessage = '';
 
+    const isEdit = this.editingId !== null;
     const payload = {
       periodCode: String(this.formModel.periodCode || '').trim() || null,
       startDate: this.formModel.startDate,
@@ -110,13 +138,14 @@ export class AttendancePeriodComponent implements OnInit {
     request.subscribe({
       next: () => {
         this.saving = false;
-        this.formOpen = false;
-        this.editingId = null;
+        this.modalRef?.close();
+        this.successMessage = isEdit ? 'Attendance period updated.' : 'Attendance period created.';
         this.load();
       },
       error: (error) => {
+        // Error simpan (mis. rentang tanggal bentrok) tampil di dalam modal, bukan di halaman.
         this.saving = false;
-        this.errorMessage = error?.error?.message || 'Failed to save attendance period.';
+        this.modalErrorMessage = error?.error?.message || 'Failed to save attendance period.';
       },
     });
   }
@@ -129,8 +158,14 @@ export class AttendancePeriodComponent implements OnInit {
       return;
     }
 
+    this.errorMessage = '';
+    this.successMessage = '';
+
     this.masterService.updatePeriod(row.id, { isClosed: nextValue }).subscribe({
-      next: () => this.load(),
+      next: () => {
+        this.successMessage = nextValue ? 'Attendance period closed.' : 'Attendance period reopened.';
+        this.load();
+      },
       error: (error) => {
         this.errorMessage = error?.error?.message || `Failed to ${action} period.`;
       },
@@ -142,8 +177,14 @@ export class AttendancePeriodComponent implements OnInit {
       return;
     }
 
+    this.errorMessage = '';
+    this.successMessage = '';
+
     this.masterService.deletePeriod(row.id).subscribe({
-      next: () => this.load(),
+      next: () => {
+        this.successMessage = 'Attendance period deleted.';
+        this.load();
+      },
       error: (error) => {
         this.errorMessage = error?.error?.message || 'Failed to delete period.';
       },

@@ -149,7 +149,7 @@ export class LeaveRequestDetailComponent implements OnInit {
   }
 
   back(): void {
-    this.router.navigate(['/leave/request']);
+    history.back();
   }
 
   // --- helper tampilan (template hanya melihat member component) -----------

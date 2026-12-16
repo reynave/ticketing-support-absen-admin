@@ -37,6 +37,9 @@
 | 22 | Uji endpoint `leave-request` (HTTP, port 3999) | ✅ Selesai | 17 pemeriksaan PASS (list, filter, detail, 400/404) |
 | 23 | Build AOT setelah halaman Leave Request | ✅ Selesai | Sukses, initial total **468.49 kB** (tanpa budget warning) |
 | 24 | Halaman **Leave Request Detail** + aksi Approve/Reject | ✅ Selesai | `features/leave/request/leave-request-detail/` + route `/leave/request/:id` + `PUT /api/leave-request/:id/{approve,reject}` (hanya status pending) |
+| 25 | List `/leave/request` khusus **pending** + halaman **Histories** | ✅ Selesai | List memaksa `status = 1` (dropdown Status dihapus, tombol **Refresh** → **Histories**); halaman baru `features/leave/history-leave-request/` di route `/leave/request/history` (didaftarkan sebelum `:id`) memakai filter backend baru `excludeStatus = 1` |
+| 26 | Backend + halaman master **Holiday** (`/holiday`) | ✅ Selesai | `server/modules/holiday/` (CRUD, hard delete) + `features/holiday/` (create/edit **modal ng-bootstrap 17**) + route `/holiday` + menu `moduleMenus` (icon `celebration`); dipakai **belum** di rekap hari kerja |
+| 27 | Backend + halaman **Attendance Warning** (`/attendance/warning`) | ✅ Selesai | `server/modules/attendance-warning/` (list/summary/detail + create + mark-read, tanpa delete) + `features/attendance/attendance-warning/` (read-only, filter + KPI + tabel) + menu `moduleMenus` (icon `notification_important`); **input dari app mobile belum ada (menyusul)** |
 
 Legenda: ✅ selesai · 🟡 sedang berjalan · ⬜ belum · ⛔ diblokir.
 
@@ -149,7 +152,8 @@ curl -X DELETE http://localhost:3000/api/attendance-group/2 -H "x-user-id: IT-DE
 
 > Implementasi mengikuti `AGENT/agent-absen-admin.md`: standalone component, `inject()`,
 > template-driven form (`FormsModule` + `NgForm`), HTTP `<any>`, tanpa access right,
-> state `loading`/`saving`/`errorMessage`, form inline (tanpa ng-bootstrap).
+> state `loading`/`saving`/`errorMessage`, **form create/edit di modal ng-bootstrap**
+> (`NgbModal` + `<ng-template #...Modal let-modal>`, lihat subseksi **8g**).
 
 ### 6. Service layer
 
@@ -242,7 +246,7 @@ curl -X DELETE http://localhost:3000/api/attendance-group/2 -H "x-user-id: IT-DE
 - [x] `src/app/core/services/global-setting.service.ts` — `listGlobalSettings()`,
       `getGlobalSetting(id)`, `updateGlobalSetting(id, { value, note })`.
 - [x] `features/master/global-setting/` — tabel: ID, Setting, Value, Note, Last Update, Action.
-      Form edit inline: `Setting` (read-only), `Value*` (max 50), `Note` (max 500).
+      Form edit di modal (`#settingModal`): `Setting` (read-only), `Value*` (max 50), `Note` (max 500).
       **Tanpa** tombol Add/Delete dan tanpa aksi `DELETE`, sesuai permintaan produk.
 - [x] Filter `keyword` (name/note) + tombol Reset; `Back`/`Refresh` di header.
 - [x] Route `/master/global-setting` di `app.routes.ts` + menu **Global Setting** di `masterMenus`.
@@ -266,16 +270,16 @@ di halaman ini.
       `DELETE /:id/users/:userId` (semua `middlewares/auth`).
 - [x] `AttendanceMasterService`: `getGroup`, `listGroupUsers`, `listAssignableUsers`,
       `assignGroupUsers`, `removeGroupUser`.
-- [x] `attendance-group-detail/` (ts/html/css): kartu info group + **form edit group**
-      (tombol `Edit` di header → form `Code`/`Name`/`Status`/`Note` via `PUT /attendance-group/:id`)
+- [x] `attendance-group-detail/` (ts/html/css): kartu info group + **edit group via modal**
+      (tombol `Edit` di header → modal `#groupEditModal`: `Code`/`Name`/`Status`/`Note` via `PUT /attendance-group/:id`)
       + dua kolom — **User In This Group** (search server-side, checkbox per baris, `Select all shown`,
       counter `N selected`, `Remove Selected (N)` → `DELETE /attendance-group/:id/users/:userId` paralel
       via `forkJoin`) dan **Add User** (search di browser, checkbox, `Select all shown`, counter,
       `Add Selected (N)`), badge `currently: <CODE>` untuk user yang akan dipindah dari group lain.
       Konsep seleksi kedua panel sama; tombol `Remove` per baris sudah dihapus.
-- [x] `AttendanceGroupComponent`: hanya tombol **Detail** (route `/master/attendance-group/:id`) dan
-      **Delete** per baris — tombol **Edit** dihapus, form inline-nya dipakai untuk **Add Group** saja;
-      kolom tabel `Member` diganti **`User`** (menampilkan `userCount`).
+- [x] `AttendanceGroupComponent`: tombol **Edit** (modal `#groupModal`, create/edit), **Detail**
+      (route `/master/attendance-group/:id`), dan **Delete** per baris; kolom tabel `Member` diganti
+      **`User`** (menampilkan `userCount`).
 - [x] Route `/master/attendance-group/:id` didaftarkan di `app.routes.ts` (di dalam `AdminLayoutComponent`).
 - [x] `user.id` bertipe **varchar** (`USR-...`) → `selectedUserIds: string[]`; backend juga
       memvalidasi ulang user aktif & internal sebelum `UPDATE user SET attendanceGroupId`.
@@ -334,6 +338,103 @@ Route: `/leave/request` (list) + `/leave/request/:id` (detail).
 > ⚠️ Nama tabel di DB dev **snake_case**: `leave_request`, `leave_request_day`, `leave_type`
 > (dump `master-table.sql` masih `leaverequest`/`leaverequestday`/`leavetype`).
 > `leave_request` **tidak punya `presence`** → tidak ada soft delete.
+
+### 8f. Halaman Holiday (`features/holiday/`, tabel `holiday`)
+
+Requirement poin 10 (master hari libur & cuti bersama). Menu di grup **MENU** (`moduleMenus`,
+path `/holiday`, icon `celebration`) sesuai permintaan produk.
+
+- [x] Backend `server/modules/holiday/` (`{service,controller,route}`) — CRUD `GET /`, `GET /:id`,
+      `POST /`, `PUT /:id`, `DELETE /:id`; prefix `/api/holiday` didaftarkan di `server.js`.
+      Validasi via `helpers/attendanceMaster.js` (`holidayDate*` YYYY-MM-DD, `name*` max 250,
+      `dayType` 1–4 default 1, `deductLeave` 0/1, `note` max 500, `status` 0/1).
+      Filter list: `status`, `dayType`, `deductLeave`, `year=YYYY`, `keyword` (name/note).
+- [x] `holiday` **tidak punya `presence`** → `DELETE` = hard delete. `holidayDate` UNIQUE →
+      duplikat saat create/update dibalas `409` (`Holiday on 'YYYY-MM-DD' already exists`).
+- [x] `AttendanceMasterService`: `listHolidays`, `createHoliday`, `updateHoliday`, `deleteHoliday`.
+- [x] Pasang dependency modal: `@ng-bootstrap/ng-bootstrap@^17.0.1`, `@popperjs/core@^2.11.8`,
+      `@angular/localize@^18.2.14`; polyfill `@angular/localize/init` ditambahkan di
+      `angular.json` (build + test) dan budget warning initial dinaikkan **500kB → 600kB**.
+- [x] `features/holiday/holiday.component.{ts,html,css}` — tabel: Date, Name, Day Type badge,
+      Deduct Leave, Note, Status, Action (Edit/Delete); **form create/edit di modal ng-bootstrap**
+      (`<ng-template #holidayModal let-modal>` + `NgbModal.open(..., { centered: true,
+      backdrop: 'static', keyboard: false, size: 'lg' })`; error simpan di `modalErrorMessage`
+      dalam modal); filter Year/Day Type/Status/Search + Reset; `successMessage` + `errorMessage`;
+      `Back` → `history.back()`.
+- [x] `npm run build` sukses (initial total **519.66 kB**, tanpa warning).
+- [x] Route `/holiday` di `app.routes.ts` (children `AdminLayoutComponent`).
+- [x] Uji HTTP (port 3999, `x-user-id: IT-DEV`): 14 pemeriksaan PASS — list 2 baris seed,
+      filter `year=2027`/`dayType`/`keyword`, create, duplikat `409`, `dayType=5` → `400`,
+      tanpa `name` → `400`, tanggal invalid → `400`, `year=20` → `400`, id `abc` → `400`,
+      id 999999 → `404`, update parsial OK, update tanggal bentrok → `409`, update kosong → `400`,
+      hard delete lalu `404` → DB kembali 2 baris seed.
+- [x] `npm run build` sukses (initial total **495.62 kB**, tanpa budget warning).
+- [x] Update `AGENT/agent-absen-admin.md` + `server/AI-AGENT/agent-server.md` + `AGENT/quest.md`.
+- [x] **Revisi 16 Des 2026**: form create/edit dipindah dari inline card ke **modal ng-bootstrap**
+      (`NgbModal`) atas permintaan produk; dependency + polyfill localize + budget ikut disesuaikan.
+- [ ] **Belum**: memakai `holiday` di perhitungan hari kerja rekap (`workingDaysInRange` masih
+      Senin–Jumat) dan `deductLeave` di saldo cuti.
+
+### 8g. Revisi 16 Des 2026 — semua form master pakai modal ng-bootstrap
+
+Permintaan produk: create/edit di **6 halaman master** dipindah dari form inline ke modal
+`NgbModal` (pola sama dengan Holiday: `<ng-template #xxxModal let-modal>`,
+`NgbModal.open(..., { centered: true, backdrop: 'static', keyboard: false, size: 'lg' })`,
+`modalRef.close()` saat sukses, `modal.dismiss()` untuk batal, `modalErrorMessage` di dalam modal,
+`successMessage` di halaman + reload list, `modalRef.result` reject ditangani).
+
+- [x] `/master/global-setting` — edit-only, modal `#settingModal`.
+- [x] `/master/attendance-reason` — modal `#reasonModal` (create/edit + checkbox require note).
+- [x] `/master/attendance-period` — modal `#periodModal` (create/edit; Close/Reopen & Delete tetap `confirm()`).
+- [x] `/master/attendance-group-schedule` — modal `#scheduleModal` (work days checkbox + jam + menit;
+      validasi "Select at least one work day." tampil di `modalErrorMessage`).
+- [x] `/master/attendance-group-member` — modal `#memberModal` (dropdown group/user/approver).
+- [x] `/master/attendance-group` — modal `#groupModal` untuk **Add Group** dan **Edit** per baris
+      (sebelumnya hanya create); modal `#groupEditModal` di halaman detail
+      (`/master/attendance-group/:id`) untuk edit group.
+- [x] Tidak ada lagi state `formOpen`/`cancelForm()`/`cancelEditForm()` di `features/master/*`.
+- [x] `npm run build` sukses (initial total **530.55 kB**, di bawah budget warning 600kB).
+- [ ] Smoke test UI di browser (buka tiap modal, validasi, simpan, error simpan di modal).
+
+### 8h. Halaman Attendance Warning (`features/attendance/attendance-warning/`, tabel `attendance_warning`)
+
+Requirement poin 4 (warning check-in lupa / telat). Menu di grup **MENU** (`moduleMenus`,
+path `/attendance/warning`, icon `notification_important`). **Input warning berasal dari
+app mobile / scheduler — belum ada (menyusul)**; halaman admin hanya membaca.
+
+- [x] Backend `server/modules/attendance-warning/` (`{service,controller,route}`):
+      `GET /` (list + join `user`), `GET /summary` (ringkasan filter sama),
+      `GET /:id`, `POST /` (disiapkan untuk mobile), `PUT /:id/read` (idempoten).
+      Prefix `/api/attendance-warning` didaftarkan di `server.js`.
+      Validasi via `helpers/attendanceMaster.js` (`userId*` max 250 + cek ada di tabel `user` → `404`,
+      `workDate*` YYYY-MM-DD, `warningType` 1–4 default 1, `message` max 500).
+      Filter list/summary: `userId`, `workDateFrom`/`workDateTo`, `warningType`, `isRead`, `keyword`
+      (userId / nama / message). Urut `workDate DESC, createdDate DESC`, `LIMIT 1000`.
+- [x] **Tanpa `DELETE`**: tabel `attendance_warning` tidak punya `presence` dan warning = riwayat.
+      UNIQUE `uqUserDateType` (`userId`, `workDate`, `warningType`) → duplikat dibalas `409`.
+- [x] `AttendanceWarningService` (`core/services/attendance-warning.service.ts`):
+      `listWarnings`, `warningSummary`, `getWarning`, `createWarning`, `markWarningRead`.
+- [x] `features/attendance/attendance-warning/attendance-warning.component.{ts,html,css}`:
+      header Back (`history.back()`) + Refresh, info alert bahwa input mobile belum terhubung,
+      filter (From/To date, Warning Type, Read Status, Search) + Reset, 7 kartu KPI
+      (Total, Unread, Read, Not checked in, Late check-in, Not checked out, Insufficient hours),
+      tabel (Employee, Work Date, Warning Type badge, Message, Read + `readDate`, Created).
+      Tidak ada form Add/Edit/Delete di halaman.
+- [x] Route `/attendance/warning` di `app.routes.ts` + menu `moduleMenus`
+      (`admin-layout.component.ts`).
+- [x] `npm run build` sukses (initial total **540.54 kB**, di bawah budget warning 600kB).
+- [x] Uji endpoint HTTP (port 3999, `x-user-id: IT-DEV`): 18 pemeriksaan PASS — list, summary,
+      create `201` (`isRead = 0`, `readDate = null`), duplikat `409`, detail (join `userName`),
+      summary per tipe, filter list, mark-read + idempoten (`readDate` tetap), `warningType=9` → `400`,
+      `workDate` invalid → `400`, tanpa `userId` → `400`, user tidak ada → `404`, id `abc` → `400`,
+      id 999999 → `404`, `workDateFrom` invalid → `400`, `warningType=5` → `400`.
+      Baris uji dibersihkan dari DB lewat script node (modul tanpa DELETE) → tabel kembali 0 baris.
+- [x] Update `AGENT/agent-absen-admin.md` + `server/AI-AGENT/agent-server.md` + `AGENT/quest.md`.
+- [ ] **Belum**: pengirim warning (app mobile / scheduler) + setting `7005/7006`
+      (`attRemindCheckInMinutes`/`attRemindCheckOutMinutes`) belum dibaca service mana pun.
+- [ ] **Belum**: penanda "sudah dibaca" dari app mobile (`PUT /attendance-warning/:id/read`)
+      dan popup warning di `frontEnd/absen`.
+- [ ] Smoke test UI di browser (`MENU` → Attendance Warning: filter, KPI, tabel kosong/berisi).
 
 ### 10. Opsional / belum diputuskan
 

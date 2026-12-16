@@ -39,6 +39,16 @@ export class AdminLayoutComponent {
       icon: 'table_view',
     },
     {
+      path: '/attendance/warning',
+      label: 'Attendance Warning',
+      icon: 'notification_important', // Material Symbols: ikon peringatan
+    },
+    {
+      path: '/holiday',
+      label: 'Holiday',
+      icon: 'celebration', // Material Symbols: ikon hari libur / perayaan
+    },
+    {
       path: '/leave/request',
       label: 'Leave Request',
       icon: 'beach_access',

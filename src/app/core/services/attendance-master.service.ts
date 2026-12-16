@@ -134,6 +134,23 @@ export class AttendanceMasterService {
     return this.api.delete(`/attendance-reason/${id}`);
   }
 
+  // --- holiday (hari libur / cuti bersama) --------------------------------
+  listHolidays(query: QueryParams = {}): Observable<any> {
+    return this.api.get('/holiday', query);
+  }
+
+  createHoliday(body: any): Observable<any> {
+    return this.api.post('/holiday', body);
+  }
+
+  updateHoliday(id: number | string, body: any): Observable<any> {
+    return this.api.put(`/holiday/${id}`, body);
+  }
+
+  deleteHoliday(id: number | string): Observable<any> {
+    return this.api.delete(`/holiday/${id}`);
+  }
+
   // --- lookup -------------------------------------------------------------
   /**
    * User internal (`userTypeId = 1`) untuk dropdown member & approver.

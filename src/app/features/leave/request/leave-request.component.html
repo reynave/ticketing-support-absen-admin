@@ -2,11 +2,13 @@
   <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
     <div>
       <div class="page-title">Leave Request</div>
-      <div class="page-subtitle">Leave requests submitted by internal users (table leave_request).</div>
+      <div class="page-subtitle">
+        Pending leave requests submitted by internal users (table leave_request, status = pending).
+      </div>
     </div>
     <div class="d-flex gap-2">
       <button type="button" class="btn btn-sm btn-light border" (click)="back()">Back</button>
-      <button type="button" class="btn btn-sm btn-light border" (click)="load()">Refresh</button>
+      <button type="button" class="btn btn-sm btn-light border" (click)="openHistory()">Histories</button>
     </div>
   </div>
 
@@ -17,16 +19,6 @@
   <div class="card shadow-sm mb-4">
     <div class="card-body">
       <div class="row g-3 align-items-end">
-        <div class="col-6 col-md-2">
-          <label class="form-label small mb-1">Status</label>
-          <select class="form-select form-select-sm" [(ngModel)]="filter.status" (ngModelChange)="load()">
-            <option value="">All</option>
-            <option value="1">Pending</option>
-            <option value="2">Approved</option>
-            <option value="3">Rejected</option>
-            <option value="4">Cancelled</option>
-          </select>
-        </div>
         <div class="col-6 col-md-3">
           <label class="form-label small mb-1">Leave Type</label>
           <select class="form-select form-select-sm" [(ngModel)]="filter.leaveTypeId" (ngModelChange)="load()">
@@ -36,11 +28,11 @@
             }
           </select>
         </div>
-        <div class="col-6 col-md-2">
+        <div class="col-6 col-md-3">
           <label class="form-label small mb-1">From date</label>
           <input type="date" class="form-control form-control-sm" [(ngModel)]="filter.dateFrom" (ngModelChange)="load()" />
         </div>
-        <div class="col-6 col-md-2">
+        <div class="col-6 col-md-3">
           <label class="form-label small mb-1">To date</label>
           <input type="date" class="form-control form-control-sm" [(ngModel)]="filter.dateTo" (ngModelChange)="load()" />
         </div>
@@ -66,7 +58,7 @@
     @if (loading) {
       <div class="text-muted">Loading leave requests...</div>
     } @else if (!rows.length) {
-      <div class="text-muted">No leave requests match the filter.</div>
+      <div class="text-muted">No pending leave requests match the filter.</div>
     } @else {
       <div class="table-responsive">
         <table class="table table-sm table-hover align-middle">

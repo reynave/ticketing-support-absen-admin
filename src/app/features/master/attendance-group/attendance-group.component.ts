@@ -1,15 +1,17 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, TemplateRef, ViewChild, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
+import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { AttendanceMasterService } from '../../../core/services/attendance-master.service';
 
 /**
- * Master data `attendance_group` — list + form create + soft delete.
- * Form ditampilkan inline (tanpa modal) karena project tidak memakai ng-bootstrap.
+ * Master data `attendance_group` — list + create/edit (modal) + soft delete.
+ * Form create/edit memakai **modal ng-bootstrap** (`<ng-template #groupModal let-modal>` +
+ * `NgbModal.open`), bukan form inline di atas tabel.
  *
- * Edit group **tidak** di sini: tombol `Detail` membuka
- * `/master/attendance-group/:id` yang berisi form edit + pengelolaan user group.
+ * Tombol `Detail` tetap membuka `/master/attendance-group/:id` untuk pengelolaan
+ * user group (tambah/hapus user) — di halaman itu edit group juga lewat modal.
  */
 @Component({
   selector: 'app-attendance-group',
@@ -19,15 +21,21 @@ import { AttendanceMasterService } from '../../../core/services/attendance-maste
   styleUrl: './attendance-group.component.css',
 })
 export class AttendanceGroupComponent implements OnInit {
+  @ViewChild('groupModal') groupModal!: TemplateRef<any>;
+
   private readonly masterService = inject(AttendanceMasterService);
+  private readonly modalService = inject(NgbModal);
   private readonly router = inject(Router);
 
   rows: any[] = [];
   loading = false;
   saving = false;
   errorMessage = '';
+  successMessage = '';
+  modalErrorMessage = '';
 
-  formOpen = false;
+  editingId: number | null = null;
+  modalRef: NgbModalRef | null = null;
 
   filter = {
     status: '',
@@ -68,13 +76,45 @@ export class AttendanceGroupComponent implements OnInit {
   }
 
   openCreate(): void {
+    this.editingId = null;
     this.formModel = this.emptyForm();
-    this.formOpen = true;
-    this.errorMessage = '';
+    this.modalErrorMessage = '';
+    this.successMessage = '';
+    this.openModal();
   }
 
-  cancelForm(): void {
-    this.formOpen = false;
+  openEdit(row: any): void {
+    this.editingId = Number(row.id);
+    this.formModel = {
+      code: row.code || '',
+      name: row.name || '',
+      note: row.note || '',
+      status: Number(row.status) === 0 ? 0 : 1,
+    };
+    this.modalErrorMessage = '';
+    this.successMessage = '';
+    this.openModal();
+  }
+
+  /** Buka modal form create/edit; `backdrop: 'static'` + `keyboard: false` agar tidak tertutup klik luar. */
+  private openModal(): void {
+    this.modalRef = this.modalService.open(this.groupModal, {
+      centered: true,
+      backdrop: 'static',
+      keyboard: false,
+      size: 'lg',
+    });
+
+    // `result` reject saat modal di-dismiss → tangani dua-duanya agar tidak jadi unhandled rejection.
+    this.modalRef.result.then(
+      () => this.resetModalState(),
+      () => this.resetModalState()
+    );
+  }
+
+  private resetModalState(): void {
+    this.modalRef = null;
+    this.editingId = null;
     this.saving = false;
   }
 
@@ -89,8 +129,9 @@ export class AttendanceGroupComponent implements OnInit {
     }
 
     this.saving = true;
-    this.errorMessage = '';
+    this.modalErrorMessage = '';
 
+    const isEdit = this.editingId !== null;
     const payload = {
       code: String(this.formModel.code || '').trim(),
       name: String(this.formModel.name || '').trim(),
@@ -98,15 +139,21 @@ export class AttendanceGroupComponent implements OnInit {
       status: Number(this.formModel.status),
     };
 
-    this.masterService.createGroup(payload).subscribe({
+    const request = this.editingId
+      ? this.masterService.updateGroup(this.editingId, payload)
+      : this.masterService.createGroup(payload);
+
+    request.subscribe({
       next: () => {
         this.saving = false;
-        this.formOpen = false;
+        this.modalRef?.close();
+        this.successMessage = isEdit ? 'Attendance group updated.' : 'Attendance group created.';
         this.load();
       },
       error: (error) => {
+        // Error simpan (mis. code duplikat) tampil di dalam modal, bukan di halaman.
         this.saving = false;
-        this.errorMessage = error?.error?.message || 'Failed to save attendance group.';
+        this.modalErrorMessage = error?.error?.message || 'Failed to save attendance group.';
       },
     });
   }
@@ -116,8 +163,14 @@ export class AttendanceGroupComponent implements OnInit {
       return;
     }
 
+    this.errorMessage = '';
+    this.successMessage = '';
+
     this.masterService.deleteGroup(row.id).subscribe({
-      next: () => this.load(),
+      next: () => {
+        this.successMessage = 'Attendance group deleted.';
+        this.load();
+      },
       error: (error) => {
         this.errorMessage = error?.error?.message || 'Failed to delete attendance group.';
       },

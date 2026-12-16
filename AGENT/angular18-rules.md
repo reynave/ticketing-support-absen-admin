@@ -15,7 +15,18 @@ this.http.get<any>(url, options)
 this.http.post<any>(url, body, options)
 ```
 
-4. Aksi back wajib `history.back()`.
+4. Aksi back **WAJIB** `history.back()`, tanpa pengecualian — termasuk halaman detail dan
+   halaman riwayat. Method `back()` selalu berbentuk persis seperti ini:
+
+   ```ts
+   back(): void {
+     history.back();
+   }
+   ```
+
+   **DILARANG**: `this.router.navigate(...)`, `this.router.navigateByUrl(...)`, atau `routerLink`
+   di dalam `back()`. `Router` hanya boleh di-`inject` bila dipakai untuk navigasi **selain** back
+   (mis. `openDetail()`). Jangan mengganti nama `back()` menjadi `goBack()`.
 5. Jangan ubah kontrak API backend tanpa instruksi eksplisit.
 6. Jangan ubah task owner lain yang sedang `IN_PROGRESS`.
 7. Semua service wajib pakai interface `<any>`, untuk HTTP.get, HTTP.post dan lain-lain.

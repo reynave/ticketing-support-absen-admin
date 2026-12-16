@@ -1,0 +1,215 @@
+<div class="container-fluid">
+  <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <div class="page-title">Holiday</div>
+      <div class="page-subtitle">National holidays, collective leave, company holidays, and special working days.</div>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-light border" (click)="back()">Back</button>
+      <button type="button" class="btn btn-sm btn-light border" (click)="load()">Refresh</button>
+      <button type="button" class="btn btn-primary-sm" (click)="openCreate()">Add Holiday</button>
+    </div>
+  </div>
+
+  @if (errorMessage) {
+    <div class="alert alert-danger py-2">{{ errorMessage }}</div>
+  }
+
+  @if (successMessage) {
+    <div class="alert alert-success py-2">{{ successMessage }}</div>
+  }
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Year</label>
+          <input
+            type="number"
+            class="form-control form-control-sm"
+            placeholder="2026"
+            min="2000"
+            max="2100"
+            [(ngModel)]="filter.year"
+            (ngModelChange)="load()"
+          />
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Day Type</label>
+          <select class="form-select form-select-sm" [(ngModel)]="filter.dayType" (ngModelChange)="load()">
+            <option value="">All</option>
+            @for (option of dayTypeOptions; track option.value) {
+              <option [ngValue]="option.value">{{ option.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Status</label>
+          <select class="form-select form-select-sm" [(ngModel)]="filter.status" (ngModelChange)="load()">
+            <option value="">All</option>
+            <option value="1">Active</option>
+            <option value="0">Inactive</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Search</label>
+          <input
+            type="search"
+            class="form-control form-control-sm"
+            placeholder="Holiday name / note"
+            [(ngModel)]="filter.keyword"
+            (ngModelChange)="load()"
+          />
+        </div>
+        <div class="col-auto">
+          <button type="button" class="btn btn-sm btn-light border" (click)="resetFilter()">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    @if (loading) {
+      <div class="text-muted">Loading holidays...</div>
+    } @else if (!rows.length) {
+      <div class="text-muted">No holidays yet.</div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Name</th>
+              <th>Day Type</th>
+              <th class="text-center">Deduct Leave</th>
+              <th>Note</th>
+              <th class="text-center">Status</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows; track trackById($index, row)) {
+              <tr>
+                <td class="fw-semibold small">{{ formatDate(row.holidayDate) }}</td>
+                <td class="fw-semibold">{{ row.name }}</td>
+                <td>
+                  <span class="badge" [ngClass]="dayTypeBadgeClass(row.dayType)">
+                    {{ dayTypeLabel(row.dayType) }}
+                  </span>
+                </td>
+                <td class="text-center">
+                  <span class="badge" [ngClass]="isDeductLeave(row.deductLeave) ? 'text-bg-warning' : 'text-bg-light'">
+                    {{ isDeductLeave(row.deductLeave) ? 'Yes' : 'No' }}
+                  </span>
+                </td>
+                <td class="small">{{ row.note || '-' }}</td>
+                <td class="text-center">
+                  <span class="badge" [ngClass]="isActive(row.status) ? 'text-bg-success' : 'text-bg-secondary'">
+                    {{ isActive(row.status) ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <div class="d-inline-flex gap-1">
+                    <button type="button" class="btn btn-sm btn-light border" (click)="openEdit(row)">Edit</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" (click)="remove(row)">Delete</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>
+
+<!-- Modal create/edit Holiday (ng-bootstrap NgbModal) -->
+<ng-template #holidayModal let-modal>
+  <div class="modal-header">
+    <h5 class="modal-title">{{ editingId ? 'Edit Holiday' : 'Add Holiday' }}</h5>
+    <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
+  </div>
+
+  <form #holidayForm="ngForm" (ngSubmit)="save(holidayForm)" novalidate>
+    <div class="modal-body">
+      @if (modalErrorMessage) {
+        <div class="alert alert-danger py-2">{{ modalErrorMessage }}</div>
+      }
+
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label" for="holidayDate">Holiday Date <span class="text-danger">*</span></label>
+          <input
+            type="date"
+            class="form-control"
+            id="holidayDate"
+            name="holidayDate"
+            required
+            [(ngModel)]="formModel.holidayDate"
+          />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="holidayName">Name <span class="text-danger">*</span></label>
+          <input
+            type="text"
+            class="form-control"
+            id="holidayName"
+            name="name"
+            placeholder="e.g. Christmas Day"
+            maxlength="250"
+            required
+            [(ngModel)]="formModel.name"
+          />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="holidayDayType">Day Type</label>
+          <select class="form-select" id="holidayDayType" name="dayType" [(ngModel)]="formModel.dayType">
+            @for (option of dayTypeOptions; track option.value) {
+              <option [ngValue]="option.value">{{ option.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="holidayStatus">Status</label>
+          <select class="form-select" id="holidayStatus" name="status" [(ngModel)]="formModel.status">
+            <option [ngValue]="1">Active</option>
+            <option [ngValue]="0">Inactive</option>
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="holidayNote">Note</label>
+          <input
+            type="text"
+            class="form-control"
+            id="holidayNote"
+            name="note"
+            placeholder="Optional note"
+            maxlength="500"
+            [(ngModel)]="formModel.note"
+          />
+        </div>
+        <div class="col-12">
+          <div class="form-check">
+            <input
+              type="checkbox"
+              class="form-check-input"
+              id="deductLeave"
+              [checked]="formModel.deductLeave === 1"
+              (change)="formModel.deductLeave = formModel.deductLeave === 1 ? 0 : 1"
+            />
+            <label class="form-check-label small" for="deductLeave">
+              Deduct leave balance (usually collective leave)
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm btn-light border" (click)="modal.dismiss()">Cancel</button>
+      <button type="submit" class="btn btn-primary-sm" [disabled]="holidayForm.invalid || saving">
+        {{ saving ? 'Saving...' : 'Save' }}
+      </button>
+    </div>
+  </form>
+</ng-template>

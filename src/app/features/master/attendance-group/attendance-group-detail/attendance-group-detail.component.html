@@ -23,67 +23,6 @@
     <div class="alert alert-success py-2">{{ successMessage }}</div>
   }
 
-  @if (formOpen) {
-    <div class="card shadow-sm mb-4">
-      <div class="card-body">
-        <div class="fw-semibold mb-3">Edit Attendance Group</div>
-        <form #groupForm="ngForm" (ngSubmit)="saveGroup(groupForm)">
-          <div class="row g-3">
-            <div class="col-md-3">
-              <label class="form-label small mb-1">Code <span class="text-danger">*</span></label>
-              <input
-                type="text"
-                class="form-control form-control-sm"
-                name="code"
-                placeholder="e.g. OFFICE"
-                maxlength="50"
-                required
-                [(ngModel)]="formModel.code"
-              />
-            </div>
-            <div class="col-md-4">
-              <label class="form-label small mb-1">Name <span class="text-danger">*</span></label>
-              <input
-                type="text"
-                class="form-control form-control-sm"
-                name="name"
-                placeholder="e.g. Office Staff"
-                maxlength="250"
-                required
-                [(ngModel)]="formModel.name"
-              />
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small mb-1">Status</label>
-              <select class="form-select form-select-sm" name="status" [(ngModel)]="formModel.status">
-                <option [ngValue]="1">Active</option>
-                <option [ngValue]="0">Inactive</option>
-              </select>
-            </div>
-            <div class="col-md-2 d-flex align-items-end">
-              <div class="d-flex gap-2 w-100">
-                <button type="submit" class="btn btn-primary-sm flex-fill" [disabled]="savingGroup">
-                  {{ savingGroup ? 'Saving...' : 'Save' }}
-                </button>
-                <button type="button" class="btn btn-sm btn-light border" (click)="cancelEditForm()">Cancel</button>
-              </div>
-            </div>
-            <div class="col-12">
-              <label class="form-label small mb-1">Note</label>
-              <textarea
-                class="form-control form-control-sm"
-                name="note"
-                rows="2"
-                maxlength="500"
-                [(ngModel)]="formModel.note"
-              ></textarea>
-            </div>
-          </div>
-        </form>
-      </div>
-    </div>
-  }
-
   @if (loadingGroup && !group) {
     <div class="text-muted mb-4">Loading attendance group...</div>
   } @else if (group) {
@@ -314,5 +253,75 @@
     </div>
   </div>
 </div>
+
+<!-- Modal edit Attendance Group (ng-bootstrap NgbModal) -->
+<ng-template #groupEditModal let-modal>
+  <div class="modal-header">
+    <h5 class="modal-title">Edit Attendance Group</h5>
+    <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
+  </div>
+
+  <form #groupForm="ngForm" (ngSubmit)="saveGroup(groupForm)" novalidate>
+    <div class="modal-body">
+      @if (modalErrorMessage) {
+        <div class="alert alert-danger py-2">{{ modalErrorMessage }}</div>
+      }
+
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label" for="detailGroupCode">Code <span class="text-danger">*</span></label>
+          <input
+            type="text"
+            class="form-control"
+            id="detailGroupCode"
+            name="code"
+            placeholder="e.g. OFFICE"
+            maxlength="50"
+            required
+            [(ngModel)]="formModel.code"
+          />
+        </div>
+        <div class="col-md-5">
+          <label class="form-label" for="detailGroupName">Name <span class="text-danger">*</span></label>
+          <input
+            type="text"
+            class="form-control"
+            id="detailGroupName"
+            name="name"
+            placeholder="e.g. Office Staff"
+            maxlength="250"
+            required
+            [(ngModel)]="formModel.name"
+          />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="detailGroupStatus">Status</label>
+          <select class="form-select" id="detailGroupStatus" name="status" [(ngModel)]="formModel.status">
+            <option [ngValue]="1">Active</option>
+            <option [ngValue]="0">Inactive</option>
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="detailGroupNote">Note</label>
+          <textarea
+            class="form-control"
+            id="detailGroupNote"
+            name="note"
+            rows="2"
+            maxlength="500"
+            [(ngModel)]="formModel.note"
+          ></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm btn-light border" (click)="modal.dismiss()">Cancel</button>
+      <button type="submit" class="btn btn-primary-sm" [disabled]="groupForm.invalid || savingGroup">
+        {{ savingGroup ? 'Saving...' : 'Save' }}
+      </button>
+    </div>
+  </form>
+</ng-template>
 
 

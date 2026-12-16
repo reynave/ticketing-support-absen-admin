@@ -15,62 +15,8 @@
     <div class="alert alert-danger py-2">{{ errorMessage }}</div>
   }
 
-  @if (formOpen) {
-    <div class="card shadow-sm mb-4">
-      <div class="card-body">
-        <form #periodForm="ngForm" (ngSubmit)="save(periodForm)">
-          <div class="row g-3">
-            <div class="col-md-2">
-              <label class="form-label small mb-1">Period Code</label>
-              <input
-                type="text"
-                class="form-control form-control-sm"
-                name="periodCode"
-                placeholder="2026-12"
-                maxlength="7"
-                [(ngModel)]="formModel.periodCode"
-              />
-              <div class="small text-muted">Empty = generated from start date</div>
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small mb-1">Start Date <span class="text-danger">*</span></label>
-              <input
-                type="date"
-                class="form-control form-control-sm"
-                name="startDate"
-                required
-                [(ngModel)]="formModel.startDate"
-              />
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small mb-1">End Date <span class="text-danger">*</span></label>
-              <input
-                type="date"
-                class="form-control form-control-sm"
-                name="endDate"
-                required
-                [(ngModel)]="formModel.endDate"
-              />
-            </div>
-            <div class="col-md-2">
-              <label class="form-label small mb-1">Status</label>
-              <select class="form-select form-select-sm" name="isClosed" [(ngModel)]="formModel.isClosed">
-                <option [ngValue]="0">Open</option>
-                <option [ngValue]="1">Closed (locked)</option>
-              </select>
-            </div>
-            <div class="col-md-2 d-flex align-items-end">
-              <div class="d-flex gap-2 w-100">
-                <button type="submit" class="btn btn-primary-sm flex-fill" [disabled]="saving">
-                  {{ saving ? 'Saving...' : 'Save' }}
-                </button>
-                <button type="button" class="btn btn-sm btn-light border" (click)="cancelForm()">Cancel</button>
-              </div>
-            </div>
-          </div>
-        </form>
-      </div>
-    </div>
+  @if (successMessage) {
+    <div class="alert alert-success py-2">{{ successMessage }}</div>
   }
 
   <div class="card shadow-sm mb-4">
@@ -155,3 +101,71 @@
     }
   </div>
 </div>
+
+<!-- Modal create/edit Attendance Period (ng-bootstrap NgbModal) -->
+<ng-template #periodModal let-modal>
+  <div class="modal-header">
+    <h5 class="modal-title">{{ editingId ? 'Edit Attendance Period' : 'Add Attendance Period' }}</h5>
+    <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
+  </div>
+
+  <form #periodForm="ngForm" (ngSubmit)="save(periodForm)" novalidate>
+    <div class="modal-body">
+      @if (modalErrorMessage) {
+        <div class="alert alert-danger py-2">{{ modalErrorMessage }}</div>
+      }
+
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label" for="periodCode">Period Code</label>
+          <input
+            type="text"
+            class="form-control"
+            id="periodCode"
+            name="periodCode"
+            placeholder="2026-12"
+            maxlength="7"
+            [(ngModel)]="formModel.periodCode"
+          />
+          <div class="form-text">Empty = generated from start date.</div>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="periodStartDate">Start Date <span class="text-danger">*</span></label>
+          <input
+            type="date"
+            class="form-control"
+            id="periodStartDate"
+            name="startDate"
+            required
+            [(ngModel)]="formModel.startDate"
+          />
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="periodEndDate">End Date <span class="text-danger">*</span></label>
+          <input
+            type="date"
+            class="form-control"
+            id="periodEndDate"
+            name="endDate"
+            required
+            [(ngModel)]="formModel.endDate"
+          />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="periodStatus">Status</label>
+          <select class="form-select" id="periodStatus" name="isClosed" [(ngModel)]="formModel.isClosed">
+            <option [ngValue]="0">Open</option>
+            <option [ngValue]="1">Closed (locked)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm btn-light border" (click)="modal.dismiss()">Cancel</button>
+      <button type="submit" class="btn btn-primary-sm" [disabled]="periodForm.invalid || saving">
+        {{ saving ? 'Saving...' : 'Save' }}
+      </button>
+    </div>
+  </form>
+</ng-template>

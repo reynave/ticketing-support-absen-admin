@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, TemplateRef, ViewChild, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
+import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { GlobalSettingService } from '../../../core/services/global-setting.service';
 
 /**
@@ -10,6 +11,9 @@ import { GlobalSettingService } from '../../../core/services/global-setting.serv
  * Halaman **edit-only**: tidak ada tombol Add/Delete dan backend tidak menyediakan
  * `POST`/`DELETE` untuk prefix ini. Field yang bisa diubah hanya `value` & `note`;
  * `name` ditampilkan read-only karena dipakai kode sebagai kunci konfigurasi.
+ *
+ * Form edit memakai **modal ng-bootstrap** (`<ng-template #settingModal let-modal>` +
+ * `NgbModal.open`), bukan form inline di atas tabel.
  */
 @Component({
   selector: 'app-global-setting',
@@ -19,15 +23,20 @@ import { GlobalSettingService } from '../../../core/services/global-setting.serv
   styleUrl: './global-setting.component.css',
 })
 export class GlobalSettingComponent implements OnInit {
+  @ViewChild('settingModal') settingModal!: TemplateRef<any>;
+
   private readonly settingService = inject(GlobalSettingService);
+  private readonly modalService = inject(NgbModal);
 
   rows: any[] = [];
   loading = false;
   saving = false;
   errorMessage = '';
+  successMessage = '';
+  modalErrorMessage = '';
 
-  formOpen = false;
   editingId: number | null = null;
+  modalRef: NgbModalRef | null = null;
 
   filter = {
     keyword: '',
@@ -72,12 +81,29 @@ export class GlobalSettingComponent implements OnInit {
       value: row.value === null || row.value === undefined ? '' : String(row.value),
       note: row.note || '',
     };
-    this.formOpen = true;
-    this.errorMessage = '';
+    this.modalErrorMessage = '';
+    this.successMessage = '';
+    this.openModal();
   }
 
-  cancelForm(): void {
-    this.formOpen = false;
+  /** Buka modal edit; `backdrop: 'static'` + `keyboard: false` agar tidak tertutup klik luar. */
+  private openModal(): void {
+    this.modalRef = this.modalService.open(this.settingModal, {
+      centered: true,
+      backdrop: 'static',
+      keyboard: false,
+      size: 'lg',
+    });
+
+    // `result` reject saat modal di-dismiss → tangani dua-duanya agar tidak jadi unhandled rejection.
+    this.modalRef.result.then(
+      () => this.resetModalState(),
+      () => this.resetModalState()
+    );
+  }
+
+  private resetModalState(): void {
+    this.modalRef = null;
     this.editingId = null;
     this.saving = false;
   }
@@ -88,7 +114,7 @@ export class GlobalSettingComponent implements OnInit {
     }
 
     this.saving = true;
-    this.errorMessage = '';
+    this.modalErrorMessage = '';
 
     const payload = {
       value: String(this.formModel.value || '').trim(),
@@ -98,13 +124,14 @@ export class GlobalSettingComponent implements OnInit {
     this.settingService.updateGlobalSetting(this.editingId, payload).subscribe({
       next: () => {
         this.saving = false;
-        this.formOpen = false;
-        this.editingId = null;
+        this.modalRef?.close();
+        this.successMessage = 'Global setting updated.';
         this.load();
       },
       error: (error) => {
+        // Error simpan tampil di dalam modal, bukan di halaman.
         this.saving = false;
-        this.errorMessage = error?.error?.message || 'Failed to save global setting.';
+        this.modalErrorMessage = error?.error?.message || 'Failed to save global setting.';
       },
     });
   }

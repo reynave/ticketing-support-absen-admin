@@ -15,122 +15,8 @@
     <div class="alert alert-danger py-2">{{ errorMessage }}</div>
   }
 
-  @if (formOpen) {
-    <div class="card shadow-sm mb-4">
-      <div class="card-body">
-        <form #scheduleForm="ngForm" (ngSubmit)="save(scheduleForm)">
-          <div class="row g-3">
-            <div class="col-md-4">
-              <label class="form-label small mb-1">Group <span class="text-danger">*</span></label>
-              <select class="form-select form-select-sm" name="groupId" required [(ngModel)]="formModel.groupId">
-                <option [ngValue]="null">— Select group —</option>
-                @for (group of groups; track group.id) {
-                  <option [ngValue]="group.id">{{ group.code }} — {{ group.name }}</option>
-                }
-              </select>
-            </div>
-            <div class="col-md-4">
-              <label class="form-label small mb-1">Schedule Name</label>
-              <input
-                type="text"
-                class="form-control form-control-sm"
-                name="name"
-                placeholder="e.g. Normal"
-                maxlength="100"
-                [(ngModel)]="formModel.name"
-              />
-            </div>
-            <div class="col-md-2">
-              <label class="form-label small mb-1">Status</label>
-              <select class="form-select form-select-sm" name="status" [(ngModel)]="formModel.status">
-                <option [ngValue]="1">Active</option>
-                <option [ngValue]="0">Inactive</option>
-              </select>
-            </div>
-            <div class="col-md-2">
-              <label class="form-label small mb-1">Valid From</label>
-              <input type="date" class="form-control form-control-sm" name="validFrom" [(ngModel)]="formModel.validFrom" />
-            </div>
-            <div class="col-md-2">
-              <label class="form-label small mb-1">Valid To</label>
-              <input type="date" class="form-control form-control-sm" name="validTo" [(ngModel)]="formModel.validTo" />
-            </div>
-
-            <div class="col-12">
-              <label class="form-label small mb-1">Work Days (ISO weekday)</label>
-              <div class="d-flex flex-wrap gap-3">
-                @for (day of weekDays; track day.value) {
-                  <div class="form-check">
-                    <input
-                      type="checkbox"
-                      class="form-check-input"
-                      [id]="'workDay' + day.value"
-                      [checked]="isWorkDaySelected(day.value)"
-                      (change)="toggleWorkDay(day.value)"
-                    />
-                    <label class="form-check-label small" [for]="'workDay' + day.value">{{ day.label }}</label>
-                  </div>
-                }
-              </div>
-            </div>
-
-            <div class="col-6 col-md-2">
-              <label class="form-label small mb-1">Start Time</label>
-              <input type="time" class="form-control form-control-sm" name="startTime" [(ngModel)]="formModel.startTime" />
-            </div>
-            <div class="col-6 col-md-2">
-              <label class="form-label small mb-1">End Time</label>
-              <input type="time" class="form-control form-control-sm" name="endTime" [(ngModel)]="formModel.endTime" />
-            </div>
-            <div class="col-6 col-md-2">
-              <label class="form-label small mb-1">Grace Until</label>
-              <input
-                type="time"
-                class="form-control form-control-sm"
-                name="graceUntilTime"
-                [(ngModel)]="formModel.graceUntilTime"
-              />
-            </div>
-            <div class="col-6 col-md-2">
-              <label class="form-label small mb-1">Latest End</label>
-              <input
-                type="time"
-                class="form-control form-control-sm"
-                name="latestEndTime"
-                [(ngModel)]="formModel.latestEndTime"
-              />
-            </div>
-            <div class="col-6 col-md-2">
-              <label class="form-label small mb-1">Required (minutes)</label>
-              <input
-                type="number"
-                class="form-control form-control-sm"
-                name="requiredMinutes"
-                min="0"
-                [(ngModel)]="formModel.requiredMinutes"
-              />
-            </div>
-            <div class="col-6 col-md-2">
-              <label class="form-label small mb-1">Break (minutes)</label>
-              <input
-                type="number"
-                class="form-control form-control-sm"
-                name="breakMinutes"
-                min="0"
-                [(ngModel)]="formModel.breakMinutes"
-              />
-            </div>
-
-            <div class="col-12 d-flex gap-2">
-              <button type="submit" class="btn btn-primary-sm" [disabled]="saving">
-                {{ saving ? 'Saving...' : 'Save' }}
-              </button>
-              <button type="button" class="btn btn-sm btn-light border" (click)="cancelForm()">Cancel</button>
-            </div>
-          </div>
-        </form>
-      </div>
-    </div>
+  @if (successMessage) {
+    <div class="alert alert-success py-2">{{ successMessage }}</div>
   }
 
   <div class="card shadow-sm mb-4">
@@ -229,3 +115,158 @@
     }
   </div>
 </div>
+
+<!-- Modal create/edit Group Schedule (ng-bootstrap NgbModal) -->
+<ng-template #scheduleModal let-modal>
+  <div class="modal-header">
+    <h5 class="modal-title">{{ editingId ? 'Edit Group Schedule' : 'Add Group Schedule' }}</h5>
+    <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
+  </div>
+
+  <form #scheduleForm="ngForm" (ngSubmit)="save(scheduleForm)" novalidate>
+    <div class="modal-body">
+      @if (modalErrorMessage) {
+        <div class="alert alert-danger py-2">{{ modalErrorMessage }}</div>
+      }
+
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label" for="scheduleGroupId">Group <span class="text-danger">*</span></label>
+          <select class="form-select" id="scheduleGroupId" name="groupId" required [(ngModel)]="formModel.groupId">
+            <option [ngValue]="null">— Select group —</option>
+            @for (group of groups; track group.id) {
+              <option [ngValue]="group.id">{{ group.code }} — {{ group.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="scheduleName">Schedule Name</label>
+          <input
+            type="text"
+            class="form-control"
+            id="scheduleName"
+            name="name"
+            placeholder="e.g. Normal"
+            maxlength="100"
+            [(ngModel)]="formModel.name"
+          />
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="scheduleStatus">Status</label>
+          <select class="form-select" id="scheduleStatus" name="status" [(ngModel)]="formModel.status">
+            <option [ngValue]="1">Active</option>
+            <option [ngValue]="0">Inactive</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="scheduleValidFrom">Valid From</label>
+          <input
+            type="date"
+            class="form-control"
+            id="scheduleValidFrom"
+            name="validFrom"
+            [(ngModel)]="formModel.validFrom"
+          />
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="scheduleValidTo">Valid To</label>
+          <input
+            type="date"
+            class="form-control"
+            id="scheduleValidTo"
+            name="validTo"
+            [(ngModel)]="formModel.validTo"
+          />
+        </div>
+
+        <div class="col-12">
+          <label class="form-label">Work Days (ISO weekday)</label>
+          <div class="d-flex flex-wrap gap-3">
+            @for (day of weekDays; track day.value) {
+              <div class="form-check">
+                <input
+                  type="checkbox"
+                  class="form-check-input"
+                  [id]="'scheduleWorkDay' + day.value"
+                  [checked]="isWorkDaySelected(day.value)"
+                  (change)="toggleWorkDay(day.value)"
+                />
+                <label class="form-check-label small" [for]="'scheduleWorkDay' + day.value">{{ day.label }}</label>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="col-6 col-md-3">
+          <label class="form-label" for="scheduleStartTime">Start Time</label>
+          <input
+            type="time"
+            class="form-control"
+            id="scheduleStartTime"
+            name="startTime"
+            [(ngModel)]="formModel.startTime"
+          />
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label" for="scheduleEndTime">End Time</label>
+          <input
+            type="time"
+            class="form-control"
+            id="scheduleEndTime"
+            name="endTime"
+            [(ngModel)]="formModel.endTime"
+          />
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label" for="scheduleGraceUntilTime">Grace Until</label>
+          <input
+            type="time"
+            class="form-control"
+            id="scheduleGraceUntilTime"
+            name="graceUntilTime"
+            [(ngModel)]="formModel.graceUntilTime"
+          />
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label" for="scheduleLatestEndTime">Latest End</label>
+          <input
+            type="time"
+            class="form-control"
+            id="scheduleLatestEndTime"
+            name="latestEndTime"
+            [(ngModel)]="formModel.latestEndTime"
+          />
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label" for="scheduleRequiredMinutes">Required (minutes)</label>
+          <input
+            type="number"
+            class="form-control"
+            id="scheduleRequiredMinutes"
+            name="requiredMinutes"
+            min="0"
+            [(ngModel)]="formModel.requiredMinutes"
+          />
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label" for="scheduleBreakMinutes">Break (minutes)</label>
+          <input
+            type="number"
+            class="form-control"
+            id="scheduleBreakMinutes"
+            name="breakMinutes"
+            min="0"
+            [(ngModel)]="formModel.breakMinutes"
+          />
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm btn-light border" (click)="modal.dismiss()">Cancel</button>
+      <button type="submit" class="btn btn-primary-sm" [disabled]="scheduleForm.invalid || saving">
+        {{ saving ? 'Saving...' : 'Save' }}
+      </button>
+    </div>
+  </form>
+</ng-template>

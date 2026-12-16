@@ -1,11 +1,15 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, TemplateRef, ViewChild, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
+import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { AttendanceMasterService } from '../../../core/services/attendance-master.service';
 
 /**
  * Master data `attendance_reason` — alasan telat / pulang cepat / koreksi.
  * Kolom `category` sudah dihapus dari tabel, jadi daftar tidak lagi dikelompokkan.
+ *
+ * Form create/edit memakai **modal ng-bootstrap** (`<ng-template #reasonModal let-modal>` +
+ * `NgbModal.open`), bukan form inline di atas tabel.
  */
 @Component({
   selector: 'app-attendance-reason',
@@ -15,15 +19,20 @@ import { AttendanceMasterService } from '../../../core/services/attendance-maste
   styleUrl: './attendance-reason.component.css',
 })
 export class AttendanceReasonComponent implements OnInit {
+  @ViewChild('reasonModal') reasonModal!: TemplateRef<any>;
+
   private readonly masterService = inject(AttendanceMasterService);
+  private readonly modalService = inject(NgbModal);
 
   rows: any[] = [];
   loading = false;
   saving = false;
   errorMessage = '';
+  successMessage = '';
+  modalErrorMessage = '';
 
-  formOpen = false;
   editingId: number | null = null;
+  modalRef: NgbModalRef | null = null;
 
   filter = {
     status: '',
@@ -66,8 +75,9 @@ export class AttendanceReasonComponent implements OnInit {
   openCreate(): void {
     this.editingId = null;
     this.formModel = this.emptyForm();
-    this.formOpen = true;
-    this.errorMessage = '';
+    this.modalErrorMessage = '';
+    this.successMessage = '';
+    this.openModal();
   }
 
   openEdit(row: any): void {
@@ -78,12 +88,29 @@ export class AttendanceReasonComponent implements OnInit {
       sortOrder: Number(row.sortOrder ?? 0),
       status: Number(row.status) === 0 ? 0 : 1,
     };
-    this.formOpen = true;
-    this.errorMessage = '';
+    this.modalErrorMessage = '';
+    this.successMessage = '';
+    this.openModal();
   }
 
-  cancelForm(): void {
-    this.formOpen = false;
+  /** Buka modal form create/edit; `backdrop: 'static'` + `keyboard: false` agar tidak tertutup klik luar. */
+  private openModal(): void {
+    this.modalRef = this.modalService.open(this.reasonModal, {
+      centered: true,
+      backdrop: 'static',
+      keyboard: false,
+      size: 'lg',
+    });
+
+    // `result` reject saat modal di-dismiss → tangani dua-duanya agar tidak jadi unhandled rejection.
+    this.modalRef.result.then(
+      () => this.resetModalState(),
+      () => this.resetModalState()
+    );
+  }
+
+  private resetModalState(): void {
+    this.modalRef = null;
     this.editingId = null;
     this.saving = false;
   }
@@ -94,8 +121,9 @@ export class AttendanceReasonComponent implements OnInit {
     }
 
     this.saving = true;
-    this.errorMessage = '';
+    this.modalErrorMessage = '';
 
+    const isEdit = this.editingId !== null;
     const payload = {
       name: String(this.formModel.name || '').trim(),
       requireNote: Number(this.formModel.requireNote),
@@ -110,13 +138,14 @@ export class AttendanceReasonComponent implements OnInit {
     request.subscribe({
       next: () => {
         this.saving = false;
-        this.formOpen = false;
-        this.editingId = null;
+        this.modalRef?.close();
+        this.successMessage = isEdit ? 'Attendance reason updated.' : 'Attendance reason created.';
         this.load();
       },
       error: (error) => {
+        // Error simpan tampil di dalam modal, bukan di halaman.
         this.saving = false;
-        this.errorMessage = error?.error?.message || 'Failed to save attendance reason.';
+        this.modalErrorMessage = error?.error?.message || 'Failed to save attendance reason.';
       },
     });
   }
@@ -126,8 +155,14 @@ export class AttendanceReasonComponent implements OnInit {
       return;
     }
 
+    this.errorMessage = '';
+    this.successMessage = '';
+
     this.masterService.deleteReason(row.id).subscribe({
-      next: () => this.load(),
+      next: () => {
+        this.successMessage = 'Attendance reason deleted.';
+        this.load();
+      },
       error: (error) => {
         this.errorMessage = error?.error?.message || 'Failed to delete attendance reason.';
       },

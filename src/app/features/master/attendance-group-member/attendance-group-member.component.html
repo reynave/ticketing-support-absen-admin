@@ -15,63 +15,8 @@
     <div class="alert alert-danger py-2">{{ errorMessage }}</div>
   }
 
-  @if (formOpen) {
-    <div class="card shadow-sm mb-4">
-      <div class="card-body">
-        <form #memberForm="ngForm" (ngSubmit)="save(memberForm)">
-          <div class="row g-3">
-            <div class="col-md-3">
-              <label class="form-label small mb-1">Group <span class="text-danger">*</span></label>
-              <select class="form-select form-select-sm" name="groupId" required [(ngModel)]="formModel.groupId">
-                <option [ngValue]="null">— Select group —</option>
-                @for (group of groups; track group.id) {
-                  <option [ngValue]="group.id">{{ group.code }} — {{ group.name }}</option>
-                }
-              </select>
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small mb-1">User <span class="text-danger">*</span></label>
-              <select class="form-select form-select-sm" name="userId" required [(ngModel)]="formModel.userId">
-                <option value="">— Select user —</option>
-                @for (user of users; track user.id) {
-                  <option [ngValue]="user.id">{{ userLabel(user) }}</option>
-                }
-              </select>
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small mb-1">Approver</label>
-              <select class="form-select form-select-sm" name="approverUserId" [(ngModel)]="formModel.approverUserId">
-                <option value="">— No approver —</option>
-                @for (user of users; track user.id) {
-                  <option [ngValue]="user.id">{{ userLabel(user) }}</option>
-                }
-              </select>
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small mb-1">Status</label>
-              <select class="form-select form-select-sm" name="status" [(ngModel)]="formModel.status">
-                <option [ngValue]="1">Active</option>
-                <option [ngValue]="0">Inactive</option>
-              </select>
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small mb-1">Valid From</label>
-              <input type="date" class="form-control form-control-sm" name="validFrom" [(ngModel)]="formModel.validFrom" />
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small mb-1">Valid To (empty = still active)</label>
-              <input type="date" class="form-control form-control-sm" name="validTo" [(ngModel)]="formModel.validTo" />
-            </div>
-            <div class="col-12 d-flex gap-2">
-              <button type="submit" class="btn btn-primary-sm" [disabled]="saving">
-                {{ saving ? 'Saving...' : 'Save' }}
-              </button>
-              <button type="button" class="btn btn-sm btn-light border" (click)="cancelForm()">Cancel</button>
-            </div>
-          </div>
-        </form>
-      </div>
-    </div>
+  @if (successMessage) {
+    <div class="alert alert-success py-2">{{ successMessage }}</div>
   }
 
   <div class="card shadow-sm mb-4">
@@ -176,3 +121,83 @@
     }
   </div>
 </div>
+
+<!-- Modal create/edit Group Member (ng-bootstrap NgbModal) -->
+<ng-template #memberModal let-modal>
+  <div class="modal-header">
+    <h5 class="modal-title">{{ editingId ? 'Edit Group Member' : 'Add Group Member' }}</h5>
+    <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
+  </div>
+
+  <form #memberForm="ngForm" (ngSubmit)="save(memberForm)" novalidate>
+    <div class="modal-body">
+      @if (modalErrorMessage) {
+        <div class="alert alert-danger py-2">{{ modalErrorMessage }}</div>
+      }
+
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label" for="memberGroupId">Group <span class="text-danger">*</span></label>
+          <select class="form-select" id="memberGroupId" name="groupId" required [(ngModel)]="formModel.groupId">
+            <option [ngValue]="null">— Select group —</option>
+            @for (group of groups; track group.id) {
+              <option [ngValue]="group.id">{{ group.code }} — {{ group.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="memberUserId">User <span class="text-danger">*</span></label>
+          <select class="form-select" id="memberUserId" name="userId" required [(ngModel)]="formModel.userId">
+            <option value="">— Select user —</option>
+            @for (user of users; track user.id) {
+              <option [ngValue]="user.id">{{ userLabel(user) }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="memberApproverId">Approver</label>
+          <select class="form-select" id="memberApproverId" name="approverUserId" [(ngModel)]="formModel.approverUserId">
+            <option value="">— No approver —</option>
+            @for (user of users; track user.id) {
+              <option [ngValue]="user.id">{{ userLabel(user) }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="memberStatus">Status</label>
+          <select class="form-select" id="memberStatus" name="status" [(ngModel)]="formModel.status">
+            <option [ngValue]="1">Active</option>
+            <option [ngValue]="0">Inactive</option>
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="memberValidFrom">Valid From</label>
+          <input
+            type="date"
+            class="form-control"
+            id="memberValidFrom"
+            name="validFrom"
+            [(ngModel)]="formModel.validFrom"
+          />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="memberValidTo">Valid To (empty = still active)</label>
+          <input
+            type="date"
+            class="form-control"
+            id="memberValidTo"
+            name="validTo"
+            [(ngModel)]="formModel.validTo"
+          />
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm btn-light border" (click)="modal.dismiss()">Cancel</button>
+      <button type="submit" class="btn btn-primary-sm" [disabled]="memberForm.invalid || saving">
+        {{ saving ? 'Saving...' : 'Save' }}
+      </button>
+    </div>
+  </form>
+</ng-template>

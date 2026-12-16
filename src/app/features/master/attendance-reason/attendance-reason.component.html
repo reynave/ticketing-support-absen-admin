@@ -15,64 +15,8 @@
     <div class="alert alert-danger py-2">{{ errorMessage }}</div>
   }
 
-  @if (formOpen) {
-    <div class="card shadow-sm mb-4">
-      <div class="card-body">
-        <form #reasonForm="ngForm" (ngSubmit)="save(reasonForm)">
-          <div class="row g-3">
-            <div class="col-md-5">
-              <label class="form-label small mb-1">Name <span class="text-danger">*</span></label>
-              <input
-                type="text"
-                class="form-control form-control-sm"
-                name="name"
-                placeholder="e.g. Traffic jam"
-                maxlength="250"
-                required
-                [(ngModel)]="formModel.name"
-              />
-            </div>
-            <div class="col-md-2">
-              <label class="form-label small mb-1">Sort Order</label>
-              <input
-                type="number"
-                class="form-control form-control-sm"
-                name="sortOrder"
-                min="0"
-                [(ngModel)]="formModel.sortOrder"
-              />
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small mb-1">Status</label>
-              <select class="form-select form-select-sm" name="status" [(ngModel)]="formModel.status">
-                <option [ngValue]="1">Active</option>
-                <option [ngValue]="0">Inactive</option>
-              </select>
-            </div>
-            <div class="col-md-2 d-flex align-items-end">
-              <div class="d-flex gap-2 w-100">
-                <button type="submit" class="btn btn-primary-sm flex-fill" [disabled]="saving">
-                  {{ saving ? 'Saving...' : 'Save' }}
-                </button>
-                <button type="button" class="btn btn-sm btn-light border" (click)="cancelForm()">Cancel</button>
-              </div>
-            </div>
-            <div class="col-12">
-              <div class="form-check">
-                <input
-                  type="checkbox"
-                  class="form-check-input"
-                  id="requireNote"
-                  [checked]="formModel.requireNote === 1"
-                  (change)="formModel.requireNote = formModel.requireNote === 1 ? 0 : 1"
-                />
-                <label class="form-check-label small" for="requireNote">Require note (Other)</label>
-              </div>
-            </div>
-          </div>
-        </form>
-      </div>
-    </div>
+  @if (successMessage) {
+    <div class="alert alert-success py-2">{{ successMessage }}</div>
   }
 
   <div class="card shadow-sm mb-4">
@@ -149,3 +93,72 @@
     }
   </div>
 </div>
+
+<!-- Modal create/edit Attendance Reason (ng-bootstrap NgbModal) -->
+<ng-template #reasonModal let-modal>
+  <div class="modal-header">
+    <h5 class="modal-title">{{ editingId ? 'Edit Attendance Reason' : 'Add Attendance Reason' }}</h5>
+    <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
+  </div>
+
+  <form #reasonForm="ngForm" (ngSubmit)="save(reasonForm)" novalidate>
+    <div class="modal-body">
+      @if (modalErrorMessage) {
+        <div class="alert alert-danger py-2">{{ modalErrorMessage }}</div>
+      }
+
+      <div class="row g-3">
+        <div class="col-md-8">
+          <label class="form-label" for="reasonName">Name <span class="text-danger">*</span></label>
+          <input
+            type="text"
+            class="form-control"
+            id="reasonName"
+            name="name"
+            placeholder="e.g. Traffic jam"
+            maxlength="250"
+            required
+            [(ngModel)]="formModel.name"
+          />
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="reasonSortOrder">Sort Order</label>
+          <input
+            type="number"
+            class="form-control"
+            id="reasonSortOrder"
+            name="sortOrder"
+            min="0"
+            [(ngModel)]="formModel.sortOrder"
+          />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="reasonStatus">Status</label>
+          <select class="form-select" id="reasonStatus" name="status" [(ngModel)]="formModel.status">
+            <option [ngValue]="1">Active</option>
+            <option [ngValue]="0">Inactive</option>
+          </select>
+        </div>
+        <div class="col-md-6 d-flex align-items-end">
+          <div class="form-check mb-2">
+            <input
+              type="checkbox"
+              class="form-check-input"
+              id="requireNote"
+              [checked]="formModel.requireNote === 1"
+              (change)="formModel.requireNote = formModel.requireNote === 1 ? 0 : 1"
+            />
+            <label class="form-check-label small" for="requireNote">Require note (Other)</label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm btn-light border" (click)="modal.dismiss()">Cancel</button>
+      <button type="submit" class="btn btn-primary-sm" [disabled]="reasonForm.invalid || saving">
+        {{ saving ? 'Saving...' : 'Save' }}
+      </button>
+    </div>
+  </form>
+</ng-template>

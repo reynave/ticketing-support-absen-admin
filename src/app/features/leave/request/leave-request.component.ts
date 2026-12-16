@@ -5,19 +5,26 @@ import { Router } from '@angular/router';
 import { LeaveRequestService } from '../../../core/services/leave-request.service';
 
 interface LeaveRequestFilter {
-  status: string;
   leaveTypeId: string;
   dateFrom: string;
   dateTo: string;
   keyword: string;
 }
 
+/** Status pengajuan `leave_request.status` yang ditampilkan halaman ini. */
+const PENDING_STATUS = 1;
+
 /**
  * Halaman **Leave Request** — daftar pengajuan cuti/izin dari tabel `leave_request`.
  *
- * Halaman list hanya untuk melihat + filter. Tombol **Detail** membuka halaman
- * terpisah `/leave/request/:id` (`leave-request-detail/`) yang memuat rincian hari
- * (`leave_request_day`) sekaligus aksi **Approve** / **Reject** untuk pengajuan pending.
+ * Halaman ini **hanya menampilkan pengajuan pending** (`status = 1`) karena di sinilah
+ * approver bekerja; pengajuan yang sudah diproses (approved/rejected/cancelled) ada di
+ * halaman riwayat `/leave/request/history` (`history-leave-request/`) yang dibuka lewat
+ * tombol **Histories**.
+ *
+ * Tombol **Detail** membuka halaman terpisah `/leave/request/:id`
+ * (`leave-request-detail/`) yang memuat rincian hari (`leave_request_day`) sekaligus aksi
+ * **Approve** / **Reject** untuk pengajuan pending.
  * Menu halaman ini ada di grup **MENU** sidebar (bukan MASTER DATA).
  */
 @Component({
@@ -49,7 +56,7 @@ export class LeaveRequestComponent implements OnInit {
 
     this.leaveRequestService
       .listLeaveRequests({
-        status: this.filter.status,
+        status: PENDING_STATUS,
         leaveTypeId: this.filter.leaveTypeId,
         dateFrom: this.filter.dateFrom,
         dateTo: this.filter.dateTo,
@@ -57,8 +64,11 @@ export class LeaveRequestComponent implements OnInit {
       })
       .subscribe({
         next: (response) => {
+          const rows: any[] = Array.isArray(response?.data) ? response.data : [];
+
           this.loading = false;
-          this.rows = Array.isArray(response?.data) ? response.data : [];
+          // Guard tampilan: halaman ini khusus pending, walau server sudah memfilter.
+          this.rows = rows.filter((row) => Number(row?.status) === PENDING_STATUS);
         },
         error: (error) => {
           this.loading = false;
@@ -88,6 +98,11 @@ export class LeaveRequestComponent implements OnInit {
   /** Buka halaman detail pengajuan (`/leave/request/:id`) — Approve/Reject ada di sana. */
   openDetail(row: any): void {
     this.router.navigate(['/leave/request', row.id]);
+  }
+
+  /** Buka halaman riwayat (`/leave/request/history`) — pengajuan yang sudah diproses. */
+  openHistory(): void {
+    this.router.navigate(['/leave/request/history']);
   }
 
   back(): void {
@@ -198,7 +213,6 @@ export class LeaveRequestComponent implements OnInit {
 
   private emptyFilter(): LeaveRequestFilter {
     return {
-      status: '',
       leaveTypeId: '',
       dateFrom: '',
       dateTo: '',

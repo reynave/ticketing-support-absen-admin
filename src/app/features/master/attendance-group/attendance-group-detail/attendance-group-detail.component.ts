@@ -1,7 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, TemplateRef, ViewChild, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
+import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { AttendanceMasterService } from '../../../../core/services/attendance-master.service';
@@ -14,8 +15,8 @@ import { AttendanceMasterService } from '../../../../core/services/attendance-ma
  * remove user = `attendanceGroupId = 0`. Satu user hanya boleh di satu group,
  * jadi menambah user yang sudah punya group lain berarti memindahkannya.
  *
- * Form edit sengaja digabung di halaman ini (halaman list hanya untuk create),
- * supaya perubahan master group dan user group dilakukan di satu tempat.
+ * Form edit group memakai **modal ng-bootstrap** (`<ng-template #groupEditModal let-modal>` +
+ * `NgbModal.open`), bukan form inline di halaman.
  */
 @Component({
   selector: 'app-attendance-group-detail',
@@ -25,9 +26,11 @@ import { AttendanceMasterService } from '../../../../core/services/attendance-ma
   styleUrl: './attendance-group-detail.component.css',
 })
 export class AttendanceGroupDetailComponent implements OnInit {
+  @ViewChild('groupEditModal') groupEditModal!: TemplateRef<any>;
+
   private readonly masterService = inject(AttendanceMasterService);
+  private readonly modalService = inject(NgbModal);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
 
   groupId: number | null = null;
   group: any = null;
@@ -49,12 +52,13 @@ export class AttendanceGroupDetailComponent implements OnInit {
 
   errorMessage = '';
   successMessage = '';
+  modalErrorMessage = '';
 
   memberKeyword = '';
   candidateKeyword = '';
 
-  /** Form edit group (digabung di halaman detail, bukan di halaman list). */
-  formOpen = false;
+  /** Form edit group (modal) + state modal. */
+  modalRef: NgbModalRef | null = null;
   formModel = this.emptyForm();
 
   ngOnInit(): void {
@@ -154,7 +158,7 @@ export class AttendanceGroupDetailComponent implements OnInit {
     this.loadCandidates();
   }
 
-  // --- form edit group ----------------------------------------------------
+  // --- form edit group (modal) --------------------------------------------
 
   openEditForm(): void {
     if (!this.group) {
@@ -167,13 +171,30 @@ export class AttendanceGroupDetailComponent implements OnInit {
       note: this.group.note || '',
       status: Number(this.group.status) === 0 ? 0 : 1,
     };
-    this.formOpen = true;
+    this.modalErrorMessage = '';
     this.errorMessage = '';
     this.successMessage = '';
+    this.openGroupEditModal();
   }
 
-  cancelEditForm(): void {
-    this.formOpen = false;
+  /** Buka modal edit; `backdrop: 'static'` + `keyboard: false` agar tidak tertutup klik luar. */
+  private openGroupEditModal(): void {
+    this.modalRef = this.modalService.open(this.groupEditModal, {
+      centered: true,
+      backdrop: 'static',
+      keyboard: false,
+      size: 'lg',
+    });
+
+    // `result` reject saat modal di-dismiss → tangani dua-duanya agar tidak jadi unhandled rejection.
+    this.modalRef.result.then(
+      () => this.resetModalState(),
+      () => this.resetModalState()
+    );
+  }
+
+  private resetModalState(): void {
+    this.modalRef = null;
     this.savingGroup = false;
   }
 
@@ -184,8 +205,7 @@ export class AttendanceGroupDetailComponent implements OnInit {
     }
 
     this.savingGroup = true;
-    this.errorMessage = '';
-    this.successMessage = '';
+    this.modalErrorMessage = '';
 
     const payload = {
       code: String(this.formModel.code || '').trim(),
@@ -197,13 +217,14 @@ export class AttendanceGroupDetailComponent implements OnInit {
     this.masterService.updateGroup(this.groupId, payload).subscribe({
       next: () => {
         this.savingGroup = false;
-        this.formOpen = false;
+        this.modalRef?.close();
         this.successMessage = 'Attendance group updated.';
         this.loadGroup();
       },
       error: (error) => {
+        // Error simpan (mis. code duplikat) tampil di dalam modal, bukan di halaman.
         this.savingGroup = false;
-        this.errorMessage = error?.error?.message || 'Failed to update attendance group.';
+        this.modalErrorMessage = error?.error?.message || 'Failed to update attendance group.';
       },
     });
   }
@@ -420,8 +441,9 @@ export class AttendanceGroupDetailComponent implements OnInit {
     return row?.id;
   }
 
+  /** Aksi back WAJIB `history.back()` (aturan keras, lihat AGENT/agent-absen-admin.md). */
   back(): void {
-    this.router.navigate(['/master/attendance-group']);
+    history.back();
   }
 
   private emptyForm() {
