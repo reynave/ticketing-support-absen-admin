@@ -13,6 +13,13 @@
 > **Update 16 Desember 2026 (2)**: modul backend `modules/attendance-warning` + halaman
 > admin `/attendance/warning` sudah dibuat (lihat `todolist.md` bagian **8h**) — poin 4
 > tinggal **pengirim warning dari app mobile / scheduler** (menyusul) dan popup di `frontEnd/absen`.
+>
+> **Update 18 Desember 2026**: audit ulang poin 11 — ditambahkan `GET /api/leave-request/quota-summary`
+> (`user.annualLeave` − `SUM(leave_request_day)` `archived = 0`) dan kartu **Annual Leave Balance**
+> di `frontEnd/absen` (`/leave` & `/historyLeave`) kini memakai endpoint tersebut (sama dengan
+> riwayat cuti). **Poin 11 belum selesai**: masih ada 5 kekurangan di bagian **Belum ada**
+> (cancel+refund, UI saldo/ledger admin, carry over/hangus otomatis, `deductLeave`, upload
+> attachment + backfill).
 
 ## Requirement asli
 
@@ -42,7 +49,7 @@
 | 8 | Data absen 25 bulan lalu s/d 24 bulan berjalan | 🟡 | `global_setting` 7003 `attCutoffStartDay=25`, 7004 `attCutoffEndDay=24` ada; master `attendance_period` (startDate/endDate/isClosed) ✅ | `/master/attendance-period` ✅ | Rekap masih pakai **bulan kalender** (tgl 1–akhir bulan) & `monthOptions` hanya 3 bulan; cutoff 25–24 / periode belum dipakai |
 | 9 | Request lupa check-out / check-in | ⬜ | Tabel `attendance_correction` ada di DB; `global_setting` 7007 `attCorrectionMaxBackDays=7` ada | Dashboard hanya info "Missing check-out" (read-only) | Belum ada modul/endpoint/UI pengajuan & approval koreksi |
 | 10 | Master hari libur, cuti bersama, schedule kerja | 🟡 | Tabel `holiday` (`dayType` 1–4, `deductLeave`) + 2 baris seed ✅; **modul CRUD `/api/holiday` ✅**; schedule kerja = `attendance_group_schedule` ✅ | `/master/attendance-group-schedule` ✅, **`/holiday` ✅ (baru)** | Rekap belum memperhitungkan hari libur (hanya Senin–Jumat) dan `deductLeave` belum dipakai |
-| 11 | Pengajuan cuti & saldo cuti | 🟡 | Tabel `leave_balance_ledger` (entryType 1–6) ada; `global_setting` 7008 `leaveAnnualQuota=12`; approve/reject ada | Approve/Reject di detail ✅ | Belum ada modul saldo cuti, ledger belum dipotong saat approve, belum ada UI saldo & riwayat saldo |
+| 11 | Pengajuan cuti & saldo cuti | 🟡 | **`POST /api/leave-request` ✅** (hari kerja efektif + validasi notice/attachment/half-day/overlap/saldo) + **`GET /api/leave-balance` ✅** (`modules/leave-balance`, fallback 7008) + **`GET /api/leave-request/quota-summary` ✅** (`user.annualLeave` − `SUM(leave_request_day)` `archived = 0`) + approve memotong `leave_balance_ledger` (`entryType = 2`) ✅ | Approve/Reject di detail ✅; **form pengajuan + saldo cuti di `frontEnd/absen` (`/leave`) ✅ + riwayat cuti karyawan (`/historyLeave`, tab Leave) ✅ (baru)** — kartu saldo di keduanya kini memakai `quota-summary` | Belum ada: cancel/refund (`status 4` / `entryType 6`), halaman saldo & riwayat ledger di admin, carry over/expired otomatis, `deductLeave` cuti bersama, upload file attachment, backfill ledger; kartu (`quota-summary`) belum sama dengan validasi saldo backend (`leave-balance`) |
 
 ### Pondasi yang sudah tersedia (siap dipakai untuk item yang belum)
 
@@ -51,14 +58,16 @@
   `7002 Close Hour 17.30`, `7003 attCutoffStartDay 25`, `7004 attCutoffEndDay 24`,
   `7005 attRemindCheckInMinutes 15`, `7006 attRemindCheckOutMinutes 0`,
   `7007 attCorrectionMaxBackDays 7`, `7008 leaveAnnualQuota 12`.
-  ⚠️ **Belum satu pun dari nilai ini dibaca service** — semuanya baru data.
+  ⚠️ Baru **7008** yang dibaca service (`leave-balance.service` → fallback jatah cuti tahunan);
+  nilai 7001–7007 belum dibaca service — masih data.
 - **Master attendance**: `attendance_group`, `attendance_group_member`, `attendance_group_schedule`,
   `attendance_period`, `attendance_reason` — CRUD penuh + soft delete `presence = 0`,
   semua halaman admin tersedia (menu grup **MASTER DATA**).
 - **Tabel DB yang sudah ada tapi belum punya modul**: `attendance_correction`,
-  `attendance_explanation`, `leave_balance_ledger`
+  `attendance_explanation`
   (`holiday` sudah punya modul + halaman `/holiday` ✅; `attendance_warning` sudah punya
-  modul `/api/attendance-warning` + halaman `/attendance/warning` ✅ — read-only, input dari mobile menyusul).
+  modul `/api/attendance-warning` + halaman `/attendance/warning` ✅ — read-only, input dari mobile menyusul;
+  `leave_balance_ledger` sudah punya modul `/api/leave-balance` ✅ — baca saldo, ditulis saat approve `leave-request`).
 - **Kolom `attendance` yang sudah ada tapi belum diisi service**: `groupId`, `scheduleId`,
   `lateMinutes`, `earlyOutMinutes`, `workMinutes`, `source` (1=check in sendiri, 2=koreksi disetujui,
   3=input admin) — `checkIn`/`checkOut` saat ini insert/update tanpa mengisi kolom-kolom ini.
@@ -253,18 +262,51 @@ menempel di `attendance_group_schedule` (override per rentang tanggal). Catatan:
 **Sudah ada**
 - Tabel `leave_balance_ledger`: `userId`, `leaveTypeId`, `periodYear`, `entryDate`,
   `entryType` (1=jatah, 2=terpakai, 3=penyesuaian, 4=carry over, 5=hangus, 6=refund),
-  `amount` decimal(6,1), `expireDate`, `requestId`, `note` (0 baris di DB saat ini).
-- Setting `7008 leaveAnnualQuota = 12` (jatah cuti tahunan default).
-- `leave_type.deductBalance` (Annual = 1, lainnya 0), `allowHalfDay`.
+  `amount` decimal(6,1), `expireDate`, `requestId`, `note`.
+- Setting `7008 leaveAnnualQuota = 12` (jatah cuti tahunan default) → dibaca
+  `leave-balance.service` sebagai fallback jatah saat ledger belum punya baris kredit.
+- `leave_type.deductBalance` (Annual = 1, lainnya 0), `allowHalfDay`, `requireAttachment`, `minNoticeDays`.
 - Admin: list pending + history + detail + approve/reject (`leave_request`, `leave_request_day`
   dengan `totalDays` 0.5/1.5 dst.).
+- **Baru**: `POST /api/leave-request` (`createLeaveRequest`) — `userId` dari token, `totalDays` +
+  `leave_request_day` dihitung backend dari hari kerja efektif (Senin–Jumat kecuali `holiday`
+  aktif; `dayType = 4` masuk), validasi `minNoticeDays`/`requireAttachment`/`allowHalfDay`/
+  overlap `409`/saldo `400`, `halfDayDate` → `dayValue 0.5`.
+- **Baru**: modul `leave-balance` (`GET /api/leave-balance?userId=&periodYear=`) — saldo per
+  jenis cuti: `entitlement` (entryType 1/3/4/6, `expireDate` lewat tidak dihitung) − `used`
+  (entryType 2) − `expired` (entryType 5); fallback jatah 7008.
+- **Baru**: approve pengajuan `deductBalance = 1` memotong saldo — insert `leave_balance_ledger`
+  (`entryType = 2`, `requestId`, `amount = totalDays`, `periodYear = YEAR(dateFrom)`) dalam
+  transaksi yang sama; reject tidak menyentuh ledger. Saldo dicek ulang saat approve.
+- **Baru**: layar karyawan di `frontEnd/absen` route `/leave` (`features/leave/leave-request/`)
+  — saldo cuti, form pengajuan (jenis cuti, tanggal, half day, alasan, attachment link), daftar
+  pengajuan milik user; dibuka dari tombol **Leave Request** di halaman Attendance.
+- **Baru**: layar riwayat cuti karyawan route `/historyLeave` (`features/leave/history-leave/`,
+  tab **Leave** di bottom nav) — filter status di client, kartu collapse dengan detail
+  (`GET /leave-request/:id` lazy → rincian hari `days`).
+- **Baru (18 Des 2026)**: `GET /api/leave-request/quota-summary` (`getLeaveQuotaSummary`) —
+  jatah cuti user login (`req.user.id`): `user.annualLeave` − `SUM(leave_request_day.dayValue
+  WHERE archived = 0)`, semua status pengajuan ikut dihitung. Kartu **Annual Leave Balance** di
+  `/leave` dan `/historyLeave` sama-sama memakai endpoint ini (`LeaveRequestService.getQuotaSummary()`);
+  method `getBalance()` di service `frontEnd/absen` sudah dihapus.
 
 **Belum ada**
-- Modul saldo cuti: endpoint saldo per user/tahun, ledger, jatah awal/carry over/expired.
-- Potong/refund saldo saat approve/cancel — `leave-request.service.js` secara eksplisit
-  **tidak menyentuh** `leave_balance_ledger` (komentar di `decideLeaveRequest`).
-- Validasi saldo saat pengajuan cuti (tidak boleh melebihi sisa saldo).
-- UI admin: halaman saldo cuti karyawan + riwayat ledger; UI pengajuan cuti (lihat poin 7).
+- Aksi **cancel** pengajuan (`status = 4`) + **refund** saldo (`entryType = 6`) — route
+  `leave-request` hanya punya `GET`/`POST`/`PUT approve`/`PUT reject` (tanpa `/:id/cancel`);
+  tampilan riwayat sudah mengenal status 4 tetapi belum ada aksi pembatalan.
+- UI admin: halaman saldo cuti karyawan + riwayat ledger (`absen-admin` belum punya route/menu;
+  backend juga belum punya endpoint daftar baris ledger — `leave-balance` hanya ringkasan saldo).
+- Carry over / hangus otomatis (baris `entryType` 4/5 harus diinput manual; `expireDate` hanya
+  diabaikan saat baca saldo; tidak ada job/scheduler atau endpoint tulis ledger selain approve).
+- `holiday.deductLeave` (cuti bersama memotong saldo) belum dipakai — perhitungan cuti hanya
+  membaca `holidayDate` + `dayType`; `deductLeave` baru dipakai CRUD/filter master `holiday`.
+- Upload file attachment (masih berupa teks/URL max 500, tanpa multer di modul `leave-request` —
+  `middlewares/upload.middleware.js` baru dipakai ticket/cases/change-requests) & backfill ledger
+  untuk pengajuan approved lama (tidak ada script di `server/scripts/`).
+- **Ketidaksamaan angka saldo**: kartu di `frontEnd/absen` menampilkan `quota-summary`
+  (`user.annualLeave` − semua `leave_request_day`), sedangkan validasi `POST /leave-request`
+  dan cek ulang saat approve memakai `leave-balance.service` (`leave_balance_ledger` + fallback
+  7008) — sisa saldo di kartu bisa berbeda dari batas yang ditegakkan backend.
 
 ---
 
@@ -276,8 +318,9 @@ menempel di `attendance_group_schedule` (override per rentang tanggal). Catatan:
 | `/api/attendance-correction` | `attendance_correction` | 9 |
 | `/api/attendance-explanation` | `attendance_explanation` | 6 |
 | ✅ `/api/attendance-warning` (sudah dibuat) | `attendance_warning` | 4 |
-| `/api/leave-balance` | `leave_balance_ledger` | 11 |
-| (tambah) `POST /api/leave-request` + cancel | `leave_request`, `leave_request_day` | 7 |
+| ✅ `/api/leave-balance` (sudah dibuat) | `leave_balance_ledger` | 11 |
+| ✅ `POST /api/leave-request` (sudah dibuat) | `leave_request`, `leave_request_day` | 7, 11 |
+| (tambah) `PUT /api/leave-request/:id/cancel` + refund saldo | `leave_request`, `leave_balance_ledger` | 7, 11 |
 | (ubah) `modules/attendance` | baca `attendance_group_schedule` + `global_setting` | 1, 3, 5 |
 
 ## Temuan penting untuk dianalisa
@@ -285,9 +328,9 @@ menempel di `attendance_group_schedule` (override per rentang tanggal). Catatan:
 1. **Data master sudah lengkap, mesin perhitungan belum.** Semua setting (7001–7008) dan kolom
    schedule (grace 09:00, latest end 18:00, required 540) sudah ada nilainya, tetapi belum ada
    kode yang membacanya — `attendance.service.js` masih hard-code `08:15` / `17:00`.
-2. **Empat tabel sudah dibuat di DB tapi belum punya modul**: `attendance_warning`,
-   `attendance_correction`, `attendance_explanation`, `leave_balance_ledger`
-   (`holiday` sudah selesai: modul `/api/holiday` + halaman `/holiday`).
+2. **Dua tabel sudah dibuat di DB tapi belum punya modul**: `attendance_correction`,
+   `attendance_explanation` (`holiday` ✅ `/api/holiday`, `attendance_warning` ✅
+   `/api/attendance-warning`, `leave_balance_ledger` ✅ `/api/leave-balance`).
 3. **Satu karyawan bisa beda jam** karena jam ada di `attendance_group_schedule` per group
    (item 2) — jadi logika telat/pulang/kurang jam sebaiknya membaca schedule group user
    (`user.attendanceGroupId` → schedule aktif dengan `validFrom`/`validTo`), bukan global setting saja.
@@ -316,4 +359,7 @@ menempel di `attendance_group_schedule` (override per rentang tanggal). Catatan:
    (`modules/attendance-warning` + `/attendance/warning`, read-only); **sisa**: pengirim warning
    dari app mobile / scheduler + pemakaian setting reminder 7005/7006.
 6. **Poin 9**: modul + UI `attendance_correction` (batas mundur 7007).
-7. **Poin 7 + 11**: `POST /leave-request` + cancel + `leave_balance_ledger` + UI saldo cuti.
+7. **Poin 7 + 11**: ~~`POST /leave-request` + `leave_balance_ledger` + UI saldo cuti di absen~~
+   ✅ **selesai** (`POST /api/leave-request`, `GET /api/leave-balance`, approve potong saldo,
+   layar `/leave` di `frontEnd/absen`); **sisa**: cancel + refund, UI saldo/ledger di admin,
+   cuti bersama `deductLeave`.
